@@ -77,7 +77,10 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "fuzz/corpus/$TARGET"
-          cargo +nightly fuzz run --fuzz-dir fuzz "$TARGET" \
+          # The prebuilt cargo-fuzz is a musl build and defaults to its own
+          # target, which the runner's toolchain does not have: name the host.
+          host=$(rustc +nightly -vV | sed -n 's/^host: //p')
+          cargo +nightly fuzz run --fuzz-dir fuzz --target "$host" "$TARGET" \
             "fuzz/corpus/$TARGET" "fuzz/seeds/$TARGET" -- \
             -max_total_time="$SECONDS_TO_RUN" -timeout=10 -rss_limit_mb=2048 \
             -max_len=65536 -print_final_stats=1
