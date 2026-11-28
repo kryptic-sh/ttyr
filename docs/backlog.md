@@ -80,19 +80,38 @@ as a decision, and the coverage that is still missing or cannot be tested.
   by hand; neither tmxr nor hjkl had captures on disk. Taking them needs someone
   at each terminal with a capture tool (`cat -v` or a small reader that prints
   bytes), with kitty flags 1, 3 and 31 pushed.
-- **No cargo-fuzz target.** It needs nightly and `libfuzzer-sys`, a new
-  dependency and the owner's call. In its place
-  `noise_never_panics_and_reads_the_same_in_any_chunks` (in
-  `src/event/decoder/tests.rs`) feeds seeded noise of short inputs in random
-  chunks: no panic, and the same events however the input is split. It does not
-  reach the length caps (`MAX_CSI`, `MAX_STRING`); a fixed test covers
-  `MAX_CSI`.
 - **Not decoded yet**, each passed on as `Event::Unknown`: DECXCPR
   (`CSI ? row ; col R`), in-band resize (mode 2048, `CSI 48 ; … t`), the
   `CSI 6 t` and `CSI 8 t` size replies, OSC 52 clipboard replies, UTF-8 mouse
   (1005), and mouse buttons 10 and 11. Add each when a consumer asks.
 - **No convenience methods on `Event`** (crossterm's `is_key_press`,
   `as_key_event` and the like). Add the ones a port turns out to need.
+
+## Fuzzing
+
+The cargo-fuzz targets are in `fuzz/` (`decoder`, `chunking`, `reports`, `keys`;
+each one's invariant is in `fuzz/src/lib.rs`), run by
+`.github/workflows/fuzz.yml`, with their seeds and regressions replayed on
+stable by ci.yml's `fuzz-replay` job.
+
+- **A win32-input-mode record's repeat count makes up to 65535 events from about
+  twenty bytes**, by design (`ConsoleKeys::events`, made lazily, so it costs no
+  memory). 64 KiB of `CSI 65;30;97;1;0;65535 _` (3120 records) is 2×10⁸ events,
+  which took 134 s through the `decoder` target (measured), so the targets stop
+  checking after `MAX_EVENTS` events from one input and the rest of such an
+  input goes unchecked. A program reading a hostile or broken stream of records
+  is asked to handle the same flood. Whether to cap `Rc` (Windows Terminal sends
+  1; the console's `wRepeatCount` is what grows) is the owner's call; nothing
+  was changed.
+- **Not fuzzed:** the Windows console's own records (`ConsoleMouse`, the
+  reader's `KEY_EVENT_RECORD` path) are `pub(crate)` and Windows-only, so the
+  fuzz crate reaches the key half only through win32-input-mode in `Decoder`;
+  the readers themselves do I/O. Output commands have nothing to parse.
+- **`chunking` holds the decoder to `next_event` between reads, not
+  `flush_event`.** A flush at a read boundary changes events by design (a lone
+  `ESC` is Escape, `ESC` and one byte is Alt+that key, `CSI n $` is rxvt's
+  Shift+key), and `Reader` flushes only when nothing more arrives or after its
+  escape timeout, so the target flushes once, at the end of both runs.
 
 ## Left from phase 03 (Unix reader)
 
