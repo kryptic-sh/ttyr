@@ -387,7 +387,7 @@ fn parse_esc(buf: &[u8], input: Input) -> Parsed {
     }
     match second {
         b'[' => csi::parse(buf, input),
-        b'O' => parse_ss3(buf, input.kitty),
+        b'O' => parse_ss3(buf, input),
         b']' if buf[2].is_ascii_digit() => strings::parse_osc(buf, input),
         b'P' if buf[2] == b'>' => strings::parse_dcs(buf, input),
         _ => parse_alt(buf, input),
@@ -409,22 +409,27 @@ fn parse_alt(buf: &[u8], input: Input) -> Parsed {
     }
 }
 
+/// The most digits an SS3 key's modifier value has (kitty's reach 256);
+/// more, and `ESC O` was Alt+O followed by typing.
+const MAX_SS3_DIGITS: usize = 3;
+
 /// SS3, `ESC O [mods] final`: cursor keys, F1 to F4 and the keypad in
 /// application mode, and rxvt's Ctrl+arrows.
-fn parse_ss3(buf: &[u8], kitty: bool) -> Parsed {
+fn parse_ss3(buf: &[u8], input: Input) -> Parsed {
     let digits = buf[2..].iter().take_while(|b| b.is_ascii_digit()).count();
+    // Decided on the digits alone, never on whether the final byte has
+    // arrived, so that a sequence split across reads reads the same.
+    if digits > MAX_SS3_DIGITS {
+        return parse_alt(buf, input);
+    }
     let Some(&last) = buf.get(2 + digits) else {
-        return if digits > 2 {
-            Parsed::unknown(buf)
-        } else {
-            Parsed::Incomplete
-        };
+        return Parsed::Incomplete;
     };
     let len = 3 + digits;
     let (mut modifiers, state) = match &buf[2..2 + digits] {
         [] => (KeyModifiers::NONE, KeyEventState::NONE),
         mods => match std::str::from_utf8(mods).ok().and_then(|s| s.parse().ok()) {
-            Some(value) => csi::modifiers_value(value, kitty),
+            Some(value) => csi::modifiers_value(value, input.kitty),
             None => return Parsed::unknown(&buf[..len]),
         },
     };

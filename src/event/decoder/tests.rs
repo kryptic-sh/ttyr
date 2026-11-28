@@ -199,6 +199,43 @@ fn legacy_cursor_and_function_keys() {
     }
 }
 
+/// `ESC O` with more digits than a modifier value has is Alt+O and typing,
+/// in one read or in pieces: where it is given up does not depend on how
+/// much has arrived. (Found by the `chunking` fuzz target: the digits so
+/// far were given up whole, `ESC O 1 0 9` then `2` apart from
+/// `ESC O 1 0 9 2`.)
+#[test]
+fn ss3_with_too_many_digits_is_alt_o_in_any_pieces() {
+    let alt_o = Event::Key(legacy(KeyCode::Char('o'), SHIFT | ALT).with_shifted(Some('O')));
+    let digit = |c| Event::Key(legacy(KeyCode::Char(c), NONE));
+    let expected = [
+        alt_o,
+        digit('1'),
+        digit('0'),
+        digit('9'),
+        digit('2'),
+        Event::Key(legacy(KeyCode::Char('a'), SHIFT).with_shifted(Some('A'))),
+    ];
+    assert_eq!(decode(b"\x1BO1092A"), expected);
+    for cut in 1..7 {
+        let mut decoder = Decoder::new();
+        let mut events = Vec::new();
+        for piece in [&b"\x1BO1092A"[..cut], &b"\x1BO1092A"[cut..]] {
+            decoder.feed(piece);
+            while let Some(event) = decoder.next_event() {
+                events.push(event);
+            }
+        }
+        events.extend(drain(&mut decoder));
+        assert_eq!(events, expected, "cut at {cut}");
+    }
+    // Three digits are still a modifier value: kitty's reach 256.
+    assert_eq!(
+        key(b"\x1BO129A"),
+        legacy(KeyCode::Up, NONE).with_state(KeyEventState::NUM_LOCK)
+    );
+}
+
 #[test]
 fn modifier_bit_8_is_meta_as_xterm_sends_it() {
     let meta = KeyModifiers::META;

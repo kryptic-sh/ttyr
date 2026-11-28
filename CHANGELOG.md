@@ -6,6 +6,16 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- `Decoder`: `ESC O` followed by more than three digits (more than any SS3 key's
+  modifier value) reads as Alt+O and the digits typed after it, the same in one
+  read or split across reads. It was given up as `Event::Unknown` of every byte
+  that had arrived, so where it ended depended on how the input was split
+  (`ESC O 1 0 9` then `2` apart from `ESC O 1 0 9 2`), and with a final byte in
+  the same read it was a key with a modifier value of any size. Found by the new
+  `chunking` fuzz target.
+
 ## [0.3.0] - 2026-11-13
 
 ### Changed
