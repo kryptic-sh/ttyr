@@ -29,13 +29,19 @@ whose inputs changed, judged from the PR's changed files. Not started.
 
 ## CI
 
-- **Add a cargo-audit job to CI.** (2026-11-28.) The owner wants every
-  kryptic-sh repo we own to run both cargo-deny and cargo-audit in CI. This one
-  runs cargo-deny (`.github/workflows/ci.yml`) but has no cargo-audit job. lyr's
-  `.github/workflows/ci.yml` is the model: an `audit` job on `ubuntu-latest`
-  that installs `cargo-audit` with `taiki-e/install-action@v2` and runs plain
-  `cargo audit`, which fails only on vulnerabilities (unmaintained and yanked
-  crates are warnings).
+- **The release through the shared actions is unverified until the next tag.**
+  `ci.yml`'s `preflight`, `github-release`, `publish-crates` (with its crates.io
+  confirm step) and `rehearse-release` follow tmxr's and lyr's, which have not
+  released through them either; main's `rehearse-release` is the only run of
+  them so far. The first tag shows whether the changelog section, the prerelease
+  flag and the crates.io publish behave.
+- **`CARGO_REGISTRY_TOKEN` is an org secret today.** It moves to the `release`
+  environment's secrets, set by the owner; the environment and its `v*` tag
+  deployment policy are created by the main session. Until then `publish-crates`
+  reads the org secret through `environment: release`.
+- **No cargo-machete job.** The shared `machete` action was not added: the
+  `fuzz/` workspace sits under the repo root and was not checked against it, and
+  CI is the only gate. Add it once a run on a branch shows it clean.
 
 ## Left from the 0.1.0 review
 

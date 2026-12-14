@@ -1,38 +1,54 @@
 name: CI
 
+# fmt, clippy, tests and the fuzz targets' replay on Linux, macOS and Windows
+# where the platform matters, dependency hygiene, and the release: on a `v*`
+# tag the GitHub Release with its notes from CHANGELOG.md, then crates.io.
+# Pushes to main also rehearse the release. The checks and the release steps
+# that have one are the shared actions of kryptic-sh/actions, pinned to an
+# exact tag, as in tmxr's pipeline; see docs/plan/09-ci-actions.md.
+#
+# Release jobs live in this file (not an `on: release` workflow) because
+# releases created with GITHUB_TOKEN do not fire downstream triggers.
+
 on:
   push:
     branches: [main]
     tags: ['v*']
   pull_request:
-  workflow_dispatch: {}
-
-concurrency:
-  group:
-    ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref
-    }}
-  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+  workflow_dispatch:
 
 env:
   CARGO_TERM_COLOR: always
-  RUST_BACKTRACE: 1
+  RUST_BACKTRACE: '1'
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
 
+# Only a pull request's superseded run is cancelled. Every push (each merge
+# to main among them) is its own group, so it runs to the end, the release
+# rehearsal included: a shared group cancels a queued run even without
+# cancel-in-progress.
+concurrency:
+  group:
+    ci-${{ github.workflow }}-${{ github.event.pull_request.number ||
+    format('{0}-{1}', github.ref, github.sha) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
+  # The jobs on rust-setup rely on its default `build-warnings: deny`, so
+  # builds with default features (package, fuzz-replay, the publish verify)
+  # fail on a warning too, not only the clippy and test runs.
   fmt:
     name: cargo fmt --check
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: actions-rust-lang/setup-rust-toolchain@v2
+      - uses: kryptic-sh/actions/rust-setup@v0.6.1
         with:
-          toolchain: stable
           components: rustfmt
-          cache: false
+          cache: 'false'
       - run: cargo fmt --all -- --check
 
   clippy:
-    name: cargo clippy
+    name: cargo clippy ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
@@ -40,16 +56,13 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
-      - uses: actions-rust-lang/setup-rust-toolchain@v2
+      - uses: kryptic-sh/actions/rust-setup@v0.6.1
         with:
-          toolchain: stable
           components: clippy
-          cache: false
-      - uses: Swatinem/rust-cache@v2
       - run: cargo clippy --all-targets --all-features -- -D warnings
 
   test:
-    name: cargo test
+    name: cargo test ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
@@ -57,11 +70,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
-      - uses: actions-rust-lang/setup-rust-toolchain@v2
-        with:
-          toolchain: stable
-          cache: false
-      - uses: Swatinem/rust-cache@v2
+      - uses: kryptic-sh/actions/rust-setup@v0.6.1
       - run: cargo test --all-features
 
   # The fuzz crate (fuzz/, its own workspace) on stable: formatted, lint
@@ -72,14 +81,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: actions-rust-lang/setup-rust-toolchain@v2
+      - uses: kryptic-sh/actions/rust-setup@v0.6.1
         with:
-          toolchain: stable
           components: clippy, rustfmt
-          cache: false
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: fuzz
+          working-directory: fuzz
       - run: cargo fmt --manifest-path fuzz/Cargo.toml --all --check
       - run:
           cargo clippy --manifest-path fuzz/Cargo.toml --all-targets -- -D
@@ -91,91 +96,195 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: EmbarkStudios/cargo-deny-action@v2
+      - uses: kryptic-sh/actions/cargo-deny@v0.6.1
+
+  audit:
+    name: cargo-audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # Fails only on real vulnerabilities; unmaintained and yanked advisories
+      # are warnings.
+      - uses: kryptic-sh/actions/cargo-audit@v0.6.1
 
   # Packaged and built as crates.io would take it, on every push, so a tag
   # never finds a packaging error first.
   package:
-    name: cargo publish --dry-run
+    name: cargo package
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: actions-rust-lang/setup-rust-toolchain@v2
-        with:
-          toolchain: stable
-          cache: false
-      - run: cargo publish --dry-run
+      - uses: kryptic-sh/actions/rust-setup@v0.6.1
+      - run: cargo package --locked
 
-  publish-github-release:
-    name: Publish GitHub Release
-    needs: [fmt, clippy, test, fuzz-replay, deny, package]
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+  # A bad tag must fail before anything is public, and the github-release
+  # job makes the release public. On a v* ref this checks the tag against
+  # the crate's version and dry-runs github-release (the changelog has the
+  # tag's section); elsewhere it succeeds without doing anything.
+  preflight:
+    name: Check the tag
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - if: startsWith(github.ref, 'refs/tags/v')
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Check the tag matches Cargo.toml
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          TAG: ${{ github.ref_name }}
+        shell: bash
+        run: |
+          version=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
+          if [ "v$version" != "$TAG" ]; then
+            echo "::error::tag $TAG does not match Cargo.toml version v$version"
+            exit 1
+          fi
+      - if: startsWith(github.ref, 'refs/tags/v')
+        uses: kryptic-sh/actions/github-release@v0.6.1
+        with:
+          dry-run: 'true'
+
+  # Creates the GitHub release once every check has passed: the notes are the
+  # changelog's section for the tag, and a hyphenated tag is a prerelease. It
+  # attaches no files. A re-run finds the release already there and refreshes
+  # its notes, then crates-publish skips what is already on crates.io, so
+  # "Re-run failed jobs" and a full re-run both recover a half-done release.
+  # These jobs run on a v* ref only; a workflow_dispatch from a branch
+  # publishes nothing.
+  github-release:
+    name: GitHub release
+    needs: [preflight, fmt, clippy, test, fuzz-replay, deny, audit, package]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v7
-      - name: The tag names the crate's version
-        run: |
-          set -euo pipefail
-          VERSION=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
-          if [ "v$VERSION" != "$GITHUB_REF_NAME" ]; then
-            echo "::error::tag $GITHUB_REF_NAME does not match Cargo.toml's version $VERSION"
-            exit 1
-          fi
-      - uses: softprops/action-gh-release@v3
         with:
-          generate_release_notes: true
-          prerelease: ${{ contains(github.ref_name, '-') }}
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          persist-credentials: false
+      - uses: kryptic-sh/actions/github-release@v0.6.1
 
   publish-crates:
     name: Publish to crates.io
-    needs: [publish-github-release]
+    needs:
+      [fmt, clippy, test, fuzz-replay, deny, audit, package, github-release]
+    if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
+    timeout-minutes: 120
+    environment: release
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v7
-      - uses: actions-rust-lang/setup-rust-toolchain@v2
         with:
-          toolchain: stable
-          cache: false
-      - name: Publish (idempotent)
+          persist-credentials: false
+      # crates-publish needs cargo 1.90 or later, which the stable that
+      # rust-setup installs is. No cache: the verify build is a one-off.
+      - uses: kryptic-sh/actions/rust-setup@v0.6.1
+        with:
+          cache: 'false'
+      - uses: kryptic-sh/actions/crates-publish@v0.6.1
+        with:
+          token: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+      # The action returns once the sparse index lists the version; this
+      # reads the registry API itself, so a skipped or partial publish fails
+      # the run.
+      - name: Confirm the version is on crates.io
         env:
-          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        shell: bash
         run: |
-          set -euo pipefail
-          VERSION=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
-          # NB: crates.io 403s UA-less requests — the probe must send a
-          # User-Agent or it never detects an already-published version.
-          if curl -fsS -A "ttyr-release-ci" -o /dev/null "https://crates.io/api/v1/crates/ttyr/$VERSION"; then
-            echo "ttyr $VERSION already on crates.io — skipping"
-            exit 0
-          fi
-          # Publish with hjkl-style 429 retries: parse crates.io's
-          # "try again after" timestamp (11-min fallback), 3 attempts;
-          # non-rate-limit failures fail fast.
-          attempt=0
-          while [ $attempt -lt 3 ]; do
-            if cargo publish 2>&1 | tee /tmp/publish.log; then
+          version="${TAG#v}"
+          url="https://crates.io/api/v1/crates/ttyr/$version"
+          for attempt in 1 2 3 4 5 6 7 8 9 10; do
+            if curl -fsS -A 'kryptic-sh-ttyr-ci (https://github.com/kryptic-sh/ttyr)' "$url" | jq -e --arg v "$version" '.version.num == $v and (.version.yanked | not)'; then
+              echo "ttyr $version is on crates.io"
               exit 0
             fi
-            if grep -qiE "429|Too Many Requests" /tmp/publish.log; then
-              wait_until=$(grep -oE 'try again after [^.]+' /tmp/publish.log | sed 's/try again after //' || true)
-              if [ -n "$wait_until" ]; then
-                wait_secs=$(( $(date -d "$wait_until" +%s) - $(date +%s) + 30 ))
-                [ "$wait_secs" -lt 30 ] && wait_secs=30
-                echo "::warning::rate limited, sleeping ${wait_secs}s until $wait_until"
-              else
-                wait_secs=660
-                echo "::warning::rate limited, sleeping ${wait_secs}s (11 min fallback)"
-              fi
-              sleep "$wait_secs"
-              attempt=$(( attempt + 1 ))
-            else
-              echo "::error::publish failed (non-rate-limit error)"
-              exit 1
-            fi
+            echo "attempt $attempt: ttyr $version not visible yet"
+            sleep 15
           done
-          echo "::error::publish failed after 3 rate-limit retries"
+          echo "::error::ttyr $version did not appear on crates.io"
           exit 1
+
+  # Rehearses the release on every push to main. The changelog must hold the
+  # section for the current version. crates-publish packages the crate, runs
+  # `cargo publish --dry-run` when it is not yet on crates.io, and compares a
+  # published version with its upload by content: a published crate changed
+  # without a version bump warns between cuts, and fails once some crate
+  # already on crates.io has no entry at this tree's version (a release
+  # candidate). No token and no `release` environment; a dry run reads no
+  # secret.
+  rehearse-release:
+    name: Rehearse the release
+    if: github.ref == 'refs/heads/main'
+    needs: [fmt, clippy, test, deny]
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: kryptic-sh/actions/rust-setup@v0.6.1
+        with:
+          cache: 'false'
+      - id: version
+        shell: bash
+        run: |
+          crate=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[] | select(.name=="ttyr") | .version')
+          echo "tag=v$crate" >> "$GITHUB_OUTPUT"
+      - uses: kryptic-sh/actions/github-release@v0.6.1
+        with:
+          tag: ${{ steps.version.outputs.tag }}
+          dry-run: 'true'
+      - uses: kryptic-sh/actions/crates-publish@v0.6.1
+        with:
+          dry-run: 'true'
+
+  # The workflow's verdict, the one check to require on a pull request:
+  # every check job must succeed.
+  ci-result:
+    name: CI result
+    needs: [fmt, clippy, test, fuzz-replay, deny, audit, package]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: kryptic-sh/actions/ci-verdict@v0.6.1
+        with:
+          needs: ${{ toJSON(needs) }}
+
+  # The release's own verdict: every check and release job must succeed on a
+  # tag.
+  tag-release-status:
+    name: tag-release status
+    needs:
+      [
+        preflight,
+        fmt,
+        clippy,
+        test,
+        fuzz-replay,
+        deny,
+        audit,
+        package,
+        github-release,
+        publish-crates,
+      ]
+    if:
+      always() && github.event_name == 'push' && startsWith(github.ref,
+      'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: kryptic-sh/actions/ci-verdict@v0.6.1
+        with:
+          needs: ${{ toJSON(needs) }}

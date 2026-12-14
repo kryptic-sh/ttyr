@@ -6,6 +6,15 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Releases are cut by CI through the shared kryptic-sh/actions. The GitHub
+  Release takes its notes from this changelog's section for the tag, and a tag
+  whose version differs from `Cargo.toml`'s, or that has no changelog section,
+  now fails before anything publishes. The crate is then published to crates.io
+  and the version confirmed there. Pushes to main rehearse the release in
+  dry-run. CI also runs cargo-audit now, beside cargo-deny.
+
 ### Fixed
 
 - `Decoder`: `ESC O` followed by more than three digits (more than any SS3 key's
