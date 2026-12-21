@@ -1,12 +1,13 @@
 # 09 — CI on the shared actions
 
 `.github/workflows/ci.yml` runs its checks and its release through
-kryptic-sh/actions, pinned to an exact tag that Dependabot's `github-actions`
-ecosystem bumps (`.github/dependabot.yml`). The org's migration plan is
-`docs/plan/06-migration.md` in that repo.
+kryptic-sh/actions, pinned by commit with a `# vX.Y.Z` comment that Dependabot's
+`github-actions` ecosystem bumps (`.github/dependabot.yml`). The org's migration
+plan is `docs/plan/06-migration.md` in that repo.
 
 - **Checks:** `rust-setup` for fmt, clippy, tests and the fuzz replay;
-  `cargo-deny` and `cargo-audit`; `cargo package`. `fuzz.yml` is not part of it.
+  `cargo-deny`, `cargo-audit` and `machete`; `cargo package`. `fuzz.yml` is not
+  part of it.
 - **Release, on a `v*` tag only:** `preflight` (tag against `Cargo.toml`,
   `github-release` dry run), `github-release`, then `crates-publish` in the
   `release` environment, then a crates.io check. `rehearse-release` runs the

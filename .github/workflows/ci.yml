@@ -4,8 +4,8 @@ name: CI
 # where the platform matters, dependency hygiene, and the release: on a `v*`
 # tag the GitHub Release with its notes from CHANGELOG.md, then crates.io.
 # Pushes to main also rehearse the release. The checks and the release steps
-# that have one are the shared actions of kryptic-sh/actions, pinned to an
-# exact tag, as in tmxr's pipeline; see docs/plan/09-ci-actions.md.
+# that have one are the shared actions of kryptic-sh/actions, pinned by
+# commit, as in tmxr's pipeline; see docs/plan/09-ci-actions.md.
 #
 # Release jobs live in this file (not an `on: release` workflow) because
 # releases created with GITHUB_TOKEN do not fire downstream triggers.
@@ -22,15 +22,22 @@ env:
   RUST_BACKTRACE: '1'
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
 
-# Only a pull request's superseded run is cancelled. Every push (each merge
-# to main among them) is its own group, so it runs to the end, the release
-# rehearsal included: a shared group cancels a queued run even without
-# cancel-in-progress.
+# A superseded run is cancelled only where that is safe. Each pull request has
+# one group and pushes to a branch share another, so a newer push cancels the
+# older queued or running one: superseded pushes held the org's shared runners
+# for hours. A newer push to main cancels the bump commit's run too, so push
+# nothing to main between a release's bump commit and its tag. A tag push is
+# the release and must finish, and a workflow_dispatch is started by hand, so
+# both keep their own group per ref and sha and are never cancelled.
 concurrency:
-  group:
-    ci-${{ github.workflow }}-${{ github.event.pull_request.number ||
-    format('{0}-{1}', github.ref, github.sha) }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: >-
+    ci-${{ github.workflow }}-${{ github.event_name == 'pull_request' &&
+    github.event.pull_request.number || (github.event_name == 'push' &&
+    github.ref_type == 'branch' && github.ref) || format('{0}-{1}', github.ref,
+    github.sha) }}
+  cancel-in-progress: >-
+    ${{ github.event_name == 'pull_request' || (github.event_name == 'push' &&
+    github.ref_type == 'branch') }}
 
 jobs:
   # The jobs on rust-setup rely on its default `build-warnings: deny`, so
@@ -41,7 +48,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: kryptic-sh/actions/rust-setup@v0.6.1
+      - uses: kryptic-sh/actions/rust-setup@70a74f0c11e1d292a9f60511fd4e47a1ee1da217 # v0.6.4
         with:
           components: rustfmt
           cache: 'false'
@@ -56,7 +63,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
-      - uses: kryptic-sh/actions/rust-setup@v0.6.1
+      - uses: kryptic-sh/actions/rust-setup@70a74f0c11e1d292a9f60511fd4e47a1ee1da217 # v0.6.4
         with:
           components: clippy
       - run: cargo clippy --all-targets --all-features -- -D warnings
@@ -70,7 +77,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
-      - uses: kryptic-sh/actions/rust-setup@v0.6.1
+      - uses: kryptic-sh/actions/rust-setup@70a74f0c11e1d292a9f60511fd4e47a1ee1da217 # v0.6.4
       - run: cargo test --all-features
 
   # The fuzz crate (fuzz/, its own workspace) on stable: formatted, lint
@@ -81,7 +88,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: kryptic-sh/actions/rust-setup@v0.6.1
+      - uses: kryptic-sh/actions/rust-setup@70a74f0c11e1d292a9f60511fd4e47a1ee1da217 # v0.6.4
         with:
           components: clippy, rustfmt
           working-directory: fuzz
@@ -91,12 +98,19 @@ jobs:
           warnings
       - run: cargo test --manifest-path fuzz/Cargo.toml
 
+  machete:
+    name: cargo-machete (unused deps)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: kryptic-sh/actions/machete@70a74f0c11e1d292a9f60511fd4e47a1ee1da217 # v0.6.4
+
   deny:
     name: cargo-deny
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: kryptic-sh/actions/cargo-deny@v0.6.1
+      - uses: kryptic-sh/actions/cargo-deny@70a74f0c11e1d292a9f60511fd4e47a1ee1da217 # v0.6.4
 
   audit:
     name: cargo-audit
@@ -105,16 +119,17 @@ jobs:
       - uses: actions/checkout@v7
       # Fails only on real vulnerabilities; unmaintained and yanked advisories
       # are warnings.
-      - uses: kryptic-sh/actions/cargo-audit@v0.6.1
+      - uses: kryptic-sh/actions/cargo-audit@70a74f0c11e1d292a9f60511fd4e47a1ee1da217 # v0.6.4
 
-  # Packaged and built as crates.io would take it, on every push, so a tag
-  # never finds a packaging error first.
+  # A packaging dry run: packaged and built as crates.io would take it, on
+  # every push, so a tag never finds a packaging error first. Nothing is
+  # published here; that happens on v* tags only.
   package:
-    name: cargo package
+    name: cargo package (dry run; publishes on v* tags)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: kryptic-sh/actions/rust-setup@v0.6.1
+      - uses: kryptic-sh/actions/rust-setup@70a74f0c11e1d292a9f60511fd4e47a1ee1da217 # v0.6.4
       - run: cargo package --locked
 
   # A bad tag must fail before anything is public, and the github-release
@@ -145,7 +160,7 @@ jobs:
             exit 1
           fi
       - if: startsWith(github.ref, 'refs/tags/v')
-        uses: kryptic-sh/actions/github-release@v0.6.1
+        uses: kryptic-sh/actions/github-release@70a74f0c11e1d292a9f60511fd4e47a1ee1da217 # v0.6.4
         with:
           dry-run: 'true'
 
@@ -158,7 +173,8 @@ jobs:
   # publishes nothing.
   github-release:
     name: GitHub release
-    needs: [preflight, fmt, clippy, test, fuzz-replay, deny, audit, package]
+    needs:
+      [preflight, fmt, clippy, test, fuzz-replay, machete, deny, audit, package]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -168,12 +184,22 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: kryptic-sh/actions/github-release@v0.6.1
+      - uses: kryptic-sh/actions/github-release@70a74f0c11e1d292a9f60511fd4e47a1ee1da217 # v0.6.4
 
   publish-crates:
     name: Publish to crates.io
     needs:
-      [fmt, clippy, test, fuzz-replay, deny, audit, package, github-release]
+      [
+        fmt,
+        clippy,
+        test,
+        fuzz-replay,
+        machete,
+        deny,
+        audit,
+        package,
+        github-release,
+      ]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     timeout-minutes: 120
@@ -186,10 +212,10 @@ jobs:
           persist-credentials: false
       # crates-publish needs cargo 1.90 or later, which the stable that
       # rust-setup installs is. No cache: the verify build is a one-off.
-      - uses: kryptic-sh/actions/rust-setup@v0.6.1
+      - uses: kryptic-sh/actions/rust-setup@70a74f0c11e1d292a9f60511fd4e47a1ee1da217 # v0.6.4
         with:
           cache: 'false'
-      - uses: kryptic-sh/actions/crates-publish@v0.6.1
+      - uses: kryptic-sh/actions/crates-publish@70a74f0c11e1d292a9f60511fd4e47a1ee1da217 # v0.6.4
         with:
           token: ${{ secrets.CARGO_REGISTRY_TOKEN }}
       # The action returns once the sparse index lists the version; this
@@ -213,7 +239,8 @@ jobs:
           echo "::error::ttyr $version did not appear on crates.io"
           exit 1
 
-  # Rehearses the release on every push to main. The changelog must hold the
+  # A release dry run (nothing is published; that happens on v* tags only):
+  # rehearses the release on every push to main. The changelog must hold the
   # section for the current version. crates-publish packages the crate, runs
   # `cargo publish --dry-run` when it is not yet on crates.io, and compares a
   # published version with its upload by content: a published crate changed
@@ -222,9 +249,9 @@ jobs:
   # candidate). No token and no `release` environment; a dry run reads no
   # secret.
   rehearse-release:
-    name: Rehearse the release
+    name: Rehearse the release (dry run; publishes on v* tags)
     if: github.ref == 'refs/heads/main'
-    needs: [fmt, clippy, test, deny]
+    needs: [fmt, clippy, test, machete, deny]
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
@@ -233,7 +260,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: kryptic-sh/actions/rust-setup@v0.6.1
+      - uses: kryptic-sh/actions/rust-setup@70a74f0c11e1d292a9f60511fd4e47a1ee1da217 # v0.6.4
         with:
           cache: 'false'
       - id: version
@@ -241,11 +268,11 @@ jobs:
         run: |
           crate=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[] | select(.name=="ttyr") | .version')
           echo "tag=v$crate" >> "$GITHUB_OUTPUT"
-      - uses: kryptic-sh/actions/github-release@v0.6.1
+      - uses: kryptic-sh/actions/github-release@70a74f0c11e1d292a9f60511fd4e47a1ee1da217 # v0.6.4
         with:
           tag: ${{ steps.version.outputs.tag }}
           dry-run: 'true'
-      - uses: kryptic-sh/actions/crates-publish@v0.6.1
+      - uses: kryptic-sh/actions/crates-publish@70a74f0c11e1d292a9f60511fd4e47a1ee1da217 # v0.6.4
         with:
           dry-run: 'true'
 
@@ -253,14 +280,27 @@ jobs:
   # every check job must succeed.
   ci-result:
     name: CI result
-    needs: [fmt, clippy, test, fuzz-replay, deny, audit, package]
+    needs:
+      [
+        fmt,
+        clippy,
+        test,
+        fuzz-replay,
+        machete,
+        deny,
+        audit,
+        package,
+        rehearse-release,
+      ]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: kryptic-sh/actions/ci-verdict@v0.6.1
+      - uses: kryptic-sh/actions/ci-verdict@70a74f0c11e1d292a9f60511fd4e47a1ee1da217 # v0.6.4
         with:
           needs: ${{ toJSON(needs) }}
+          # Runs on main only, by design.
+          allow-skipped: rehearse-release
 
   # The release's own verdict: every check and release job must succeed on a
   # tag.
@@ -273,6 +313,7 @@ jobs:
         clippy,
         test,
         fuzz-replay,
+        machete,
         deny,
         audit,
         package,
@@ -285,6 +326,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: kryptic-sh/actions/ci-verdict@v0.6.1
+      - uses: kryptic-sh/actions/ci-verdict@70a74f0c11e1d292a9f60511fd4e47a1ee1da217 # v0.6.4
         with:
           needs: ${{ toJSON(needs) }}
