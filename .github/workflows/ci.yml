@@ -40,45 +40,81 @@ concurrency:
     github.ref_type == 'branch') }}
 
 jobs:
-  # The jobs on rust-setup rely on its default `build-warnings: deny`, so
-  # builds with default features (package, fuzz-replay, the publish verify)
-  # fail on a warning too, not only the clippy and test runs.
-  fmt:
-    name: cargo fmt --check
+  # rust-setup's default `build-warnings: deny`, which rust-checks sets too,
+  # makes builds with default features (package, fuzz-replay, the publish
+  # verify) fail on a warning, not only the clippy and test runs.
+
+  # Clippy and the tests run on each OS in one job, so a run needs one Windows
+  # and one macOS runner: macOS runners are scarce. This job also holds the
+  # checks no OS changes (fmt, deny, audit, machete). rust-checks carries on
+  # past a failed check and names the failed ones at its end; the step after
+  # it runs whenever its setup succeeded, so one failure does not hide another.
+  #
+  # audit fails only on real vulnerabilities; unmaintained and yanked
+  # advisories are warnings.
+  linux:
+    name: Linux (fmt, clippy, deny, audit, machete, tests)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: kryptic-sh/actions/rust-setup@65098181195a7b93a1ff7e4c8ce8c8332a4591e5 # v0.8.1
+      # The repository ignores Cargo.lock, which `--locked` needs, so one is
+      # generated first, from the newest releases the manifest allows. The
+      # runner's own cargo does it.
+      - run: cargo generate-lockfile
+      - id: checks
+        uses: kryptic-sh/actions/rust-checks@65098181195a7b93a1ff7e4c8ce8c8332a4591e5 # v0.8.1
         with:
-          components: rustfmt
-          cache: 'false'
-      - run: cargo fmt --all -- --check
+          fmt: 'true'
+          audit: 'true'
+          deny: 'true'
+          machete: 'true'
+          all-features: 'true'
+          extra-clippy-args: --all-features
+      # The tests again, in one process: nextest, in rust-checks, gives each
+      # test its own, but raw mode, the guard's record, the panic hook and the
+      # open reader are one per process, and here each test meets what the
+      # ones before it left. The Unix guard test
+      # `a_panic_in_suspend_with_leaves_the_terminal_given_back` installs no
+      # panic hook itself, so it can run with one only here, after a test that
+      # does.
+      - &one-process
+        name: cargo test (one process)
+        if: ${{ !cancelled() && steps.checks.outputs.setup-ok == 'true' }}
+        shell: bash
+        run: cargo test --locked --all-features
 
-  clippy:
-    name: cargo clippy ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
+  # The `linux` job's clippy run and tests, on Windows. nextest's processes
+  # all share the runner's one console, and the lock the console tests take
+  # turns with (`test_console::console`) holds within one process only, so
+  # nextest runs one test at a time. In the one-process run, the tests after
+  # one that frees the console run on the new console it allocates.
+  windows:
+    name: Windows (clippy, tests)
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: kryptic-sh/actions/rust-setup@65098181195a7b93a1ff7e4c8ce8c8332a4591e5 # v0.8.1
+      - run: cargo generate-lockfile
+      - id: checks
+        uses: kryptic-sh/actions/rust-checks@65098181195a7b93a1ff7e4c8ce8c8332a4591e5 # v0.8.1
         with:
-          components: clippy
-      - run: cargo clippy --all-targets --all-features -- -D warnings
+          all-features: 'true'
+          extra-clippy-args: --all-features
+          nextest-args: --test-threads=1
+      - *one-process
 
-  test:
-    name: cargo test ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
+  # The `linux` job's clippy run and tests, on macOS.
+  macos:
+    name: macOS (clippy, tests)
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: kryptic-sh/actions/rust-setup@65098181195a7b93a1ff7e4c8ce8c8332a4591e5 # v0.8.1
-      - run: cargo test --all-features
+      - run: cargo generate-lockfile
+      - id: checks
+        uses: kryptic-sh/actions/rust-checks@65098181195a7b93a1ff7e4c8ce8c8332a4591e5 # v0.8.1
+        with:
+          all-features: 'true'
+          extra-clippy-args: --all-features
+      - *one-process
 
   # The fuzz crate (fuzz/, its own workspace) on stable: formatted, lint
   # clean, and every committed seed and regression input through its target,
@@ -97,29 +133,6 @@ jobs:
           cargo clippy --manifest-path fuzz/Cargo.toml --all-targets -- -D
           warnings
       - run: cargo test --manifest-path fuzz/Cargo.toml
-
-  machete:
-    name: cargo-machete (unused deps)
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: kryptic-sh/actions/machete@65098181195a7b93a1ff7e4c8ce8c8332a4591e5 # v0.8.1
-
-  deny:
-    name: cargo-deny
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: kryptic-sh/actions/cargo-deny@65098181195a7b93a1ff7e4c8ce8c8332a4591e5 # v0.8.1
-
-  audit:
-    name: cargo-audit
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      # Fails only on real vulnerabilities; unmaintained and yanked advisories
-      # are warnings.
-      - uses: kryptic-sh/actions/cargo-audit@65098181195a7b93a1ff7e4c8ce8c8332a4591e5 # v0.8.1
 
   # A packaging dry run: packaged and built as crates.io would take it, on
   # every push, so a tag never finds a packaging error first. Nothing is
@@ -177,8 +190,7 @@ jobs:
   # publishes nothing.
   github-release:
     name: GitHub release
-    needs:
-      [preflight, fmt, clippy, test, fuzz-replay, machete, deny, audit, package]
+    needs: [preflight, linux, windows, macos, fuzz-replay, package]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -192,18 +204,7 @@ jobs:
 
   publish-crates:
     name: Publish to crates.io
-    needs:
-      [
-        fmt,
-        clippy,
-        test,
-        fuzz-replay,
-        machete,
-        deny,
-        audit,
-        package,
-        github-release,
-      ]
+    needs: [linux, windows, macos, fuzz-replay, package, github-release]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     timeout-minutes: 120
@@ -255,7 +256,7 @@ jobs:
   rehearse-release:
     name: Rehearse the release (dry run; publishes on v* tags)
     if: github.ref == 'refs/heads/main'
-    needs: [fmt, clippy, test, machete, deny]
+    needs: [linux, windows, macos]
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
@@ -288,18 +289,7 @@ jobs:
   # every check job must succeed.
   ci-result:
     name: CI result
-    needs:
-      [
-        fmt,
-        clippy,
-        test,
-        fuzz-replay,
-        machete,
-        deny,
-        audit,
-        package,
-        rehearse-release,
-      ]
+    needs: [linux, windows, macos, fuzz-replay, package, rehearse-release]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -317,13 +307,10 @@ jobs:
     needs:
       [
         preflight,
-        fmt,
-        clippy,
-        test,
+        linux,
+        windows,
+        macos,
         fuzz-replay,
-        machete,
-        deny,
-        audit,
         package,
         github-release,
         publish-crates,

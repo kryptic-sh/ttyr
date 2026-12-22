@@ -39,9 +39,6 @@ whose inputs changed, judged from the PR's changed files. Not started.
   environment's secrets, set by the owner; the environment and its `v*` tag
   deployment policy are created by the main session. Until then `publish-crates`
   reads the org secret through `environment: release`.
-- **No cargo-machete job.** The shared `machete` action was not added: the
-  `fuzz/` workspace sits under the repo root and was not checked against it, and
-  CI is the only gate. Add it once a run on a branch shows it clean.
 
 ## Left from the 0.1.0 review
 
