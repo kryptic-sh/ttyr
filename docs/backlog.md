@@ -104,6 +104,14 @@ as a decision, and the coverage that is still missing or cannot be tested.
   restore included. The asserts now print the OS error; keep it if it happens
   again.
 
+- **One assertion of `a_panic_in_suspend_with_leaves_the_terminal_given_back`**
+  (`src/terminal/guard/tests/unix.rs`) **cannot fail when the test runs alone.**
+  It installs no panic hook, and only the guard's hook records what
+  `resume_after_panic` would resume, so the assertion that it resumes nothing
+  holds whatever `suspend_with` does. The rest of the test stands alone. Calling
+  `restore_on_panic()` first should fix it (by reading, not run); then update
+  the `one-process` step's comment in `ci.yml`, which names this test.
+
 ## Left from phase 02 (events and decoder)
 
 - **No real-terminal byte captures.** Phase 02 planned fixtures captured from
