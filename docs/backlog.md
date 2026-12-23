@@ -14,31 +14,6 @@ What is not done yet, and why.
 - Two entries under "Left from the 0.1.0 review" call 0.2.0 the next release.
   0.3.0 has shipped.
 
-## Write a refactor plan: file sizes, seams and names (asked by the owner, 2026-12-23)
-
-`AGENTS.md` now carries the org-wide rules on file size, seams, splitting and
-naming. Write the plan that brings this repo in line with them, as
-`docs/plan/NN-file-splits.md`, listed in `docs/plan/00-index.md`. No split
-starts before the plan is reviewed.
-
-No file is past the limits (1,500 production or 3,000 test lines) at `5c4eb32`,
-so the plan may turn out to be a short list, or to find nothing to do. The
-largest are `fuzz/src/lib.rs` (707), `src/event/console.rs` (634),
-`src/event/decoder/csi.rs` (630) production lines.
-
-The plan needs:
-
-- **Seams.** Read each file whole and list its responsibilities; name each new
-  module for what it owns. The line counts say where to look, not where to cut.
-- **Long functions** that need cutting at their steps, whatever their file's
-  size (not measured yet).
-- **Names** that break the naming rules, listed from a read of the constants,
-  tests, modules and environment variables (not checked yet; ttyr is a library,
-  with no config keys or CLI flags). Names taken from crossterm stay. Existing
-  names that break the rules are renamed too, each in a commit of its own.
-- **Order:** one slice per file, set against the other open plans and branches
-  that touch the same files.
-
 ## Scope PR CI runs to the jobs a change needs (asked by the owner, 2026-11-28)
 
 A pull request runs every CI job, whatever files it touches. Run only the jobs
@@ -58,6 +33,24 @@ whose inputs changed, judged from the PR's changed files. Not started.
   silently, and since a job skipped by `if:` reports as skipped, required checks
   and any release job's `needs` must tolerate it; one summary job to require is
   the usual answer.
+
+## Found while planning the refactor (2026-12-23)
+
+- **On Windows, a mouse level change whose write fails leaves mouse input off**
+  (found by reading, 2026-12-23; not run). `enable` (`src/terminal/guard.rs`)
+  calls `set_console(false)` when the write fails. Where it was replacing one
+  `Mode::Mouse` with another, that puts the console's mouse bits back although
+  the old mode is still recorded as on. Enabling the old level again then
+  returns early, so it does not recover.
+  `a_console_that_fails_leaves_an_enabled_mode_unwritten_and_unrecorded` fails
+  the console, not the write.
+- **`Reader::collect_answers` and `Reader::poll` can outlast their timeout**
+  (found by reading, 2026-12-23; not run). `Reader::wait` continues after the
+  source returns anything, before checking the deadline, and returns `true` for
+  queued events without checking it. So while input is always waiting and
+  completes no event (a long paste), `poll` returns late, which also breaks "a
+  zero `timeout` never waits"; and under a steady stream of events
+  `collect_answers` does not stop until the input pauses or DA1 comes.
 
 ## CI
 

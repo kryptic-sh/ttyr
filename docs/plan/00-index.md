@@ -22,3 +22,4 @@ and 06.
 | 07  | [07-windows.md](07-windows.md)       | The Windows console: input records, VT input, raw mode, size              | started |
 | 08  | [08-adoption.md](08-adoption.md)     | Moving tmxr, hjkl and the rest off crossterm; retiring the crossterm fork | planned |
 | 09  | [09-ci-actions.md](09-ci-actions.md) | CI and release on the shared kryptic-sh actions                           | started |
+| 10  | [10-refactor.md](10-refactor.md)     | File splits, long functions, names and Rust idiom                         | planned |
