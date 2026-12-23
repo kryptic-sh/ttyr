@@ -31,6 +31,8 @@ const MAX_PASTE: usize = 16 << 20;
 /// key. When to flush is the caller's choice: at once when nothing more is
 /// waiting to be read, or after an escape timeout.
 ///
+/// Of three or more `ESC` in a row, each but the last two is Escape.
+///
 /// ```
 /// use ttyr::event::{Decoder, Event, KeyCode, KeyEvent, KeyModifiers};
 ///
@@ -298,6 +300,11 @@ impl Parsed {
         Self::Event(Event::Key(event), len)
     }
 
+    /// The first byte, an `ESC`, as the Escape key on its own.
+    fn escape() -> Self {
+        Self::key(legacy_key(KeyCode::Esc, KeyModifiers::NONE), 1)
+    }
+
     fn unknown(bytes: &[u8]) -> Self {
         Self::Event(Event::Unknown(bytes.to_vec()), bytes.len())
     }
@@ -370,7 +377,7 @@ fn parse_utf8(buf: &[u8]) -> Parsed {
 fn parse_esc(buf: &[u8], input: Input) -> Parsed {
     let Some(&second) = buf.get(1) else {
         return if input.at_end {
-            Parsed::key(legacy_key(KeyCode::Esc, KeyModifiers::NONE), 1)
+            Parsed::escape()
         } else {
             Parsed::Incomplete
         };
@@ -386,6 +393,10 @@ fn parse_esc(buf: &[u8], input: Input) -> Parsed {
         };
     }
     match second {
+        // Read as Alt+the rest, a run of `ESC` would recurse once for each,
+        // overflowing the stack on a long one, and be walked whole on every
+        // call while held.
+        ESC if buf.get(2) == Some(&ESC) => Parsed::escape(),
         b'[' => csi::parse(buf, input),
         b'O' => parse_ss3(buf, input),
         b']' if buf[2].is_ascii_digit() => strings::parse_osc(buf, input),
@@ -395,7 +406,9 @@ fn parse_esc(buf: &[u8], input: Input) -> Parsed {
 }
 
 /// `ESC` and a key: that key with Alt. `ESC` before anything else is
-/// Escape, and what follows is read on its own.
+/// Escape, and what follows is read on its own. It recurses through
+/// [`parse`] a bounded depth only, as [`parse_esc`] never sends it three
+/// `ESC`s.
 fn parse_alt(buf: &[u8], input: Input) -> Parsed {
     match parse(&buf[1..], input) {
         Parsed::Event(Event::Key(mut key), len) => {
@@ -403,9 +416,7 @@ fn parse_alt(buf: &[u8], input: Input) -> Parsed {
             Parsed::key(key, len + 1)
         }
         Parsed::Incomplete => Parsed::Incomplete,
-        Parsed::Event(..) | Parsed::PasteStart(_) | Parsed::ConsoleKey(..) => {
-            Parsed::key(legacy_key(KeyCode::Esc, KeyModifiers::NONE), 1)
-        }
+        Parsed::Event(..) | Parsed::PasteStart(_) | Parsed::ConsoleKey(..) => Parsed::escape(),
     }
 }
 

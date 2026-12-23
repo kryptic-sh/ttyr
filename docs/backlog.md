@@ -7,37 +7,6 @@ What is not done yet, and why.
 - **Consumers not surveyed**: gpur, pikr, sqeel, hodl and the other ratatui
   apps' use of crossterm (01's Consumers lists tmxr's and hjkl's).
 
-## The scheduled Fuzz runs fail (found 2026-12-23)
-
-Run 51292920312 of `fuzz.yml` (scheduled, at `5c4eb32`) failed in every target:
-`decoder`, `keys` and `reports` on an AddressSanitizer stack overflow,
-`chunking` on libFuzzer's 10-second timeout. Each of the four stack traces
-alternates between two frames. The traces are not symbolised and the crashing
-inputs, uploaded as `crash-<target>` artifacts, were not read. Every scheduled
-run since 2026-12-04 failed; the last success was 2026-12-03. Only this run's
-log was read.
-
-Read in `src/event/decoder.rs`, not reproduced:
-
-- **One level of recursion per `ESC`.** `parse` sends `ESC` to `parse_esc`,
-  which sends a second `ESC` to `parse_alt`, which calls `parse` on the rest.
-  This fits the two alternating frames.
-- **No bound on the run.** `Decoder::feed` appends without limit and
-  `Decoder::next` hands `parse` everything pending. `MAX_CSI`, `MAX_STRING` and
-  `MAX_PASTE` bound other forms only; the fuzzers' `-max_len` is the only limit
-  there.
-- **A whole run reads as one key.** `parse_alt` adds Alt to a key that already
-  has it, so by this reading any number of `ESC` bytes, then a flush, is one
-  Alt+Esc.
-- **The timeout may be the same cause (a guess).** A held run is walked again on
-  each `next_event` call, so one fed in small chunks costs quadratic time.
-
-Likely fix: in `parse_esc`, when the second and third bytes are both `ESC`,
-return the first as Escape without recursing, which holds the depth at two and
-keeps `ESC ESC` and `ESC ESC [ A` as they are (`fork_esc_esc_is_alt_esc`). It
-changes what a longer run decodes to, so it needs a test, the minimised inputs
-under `fuzz/regressions/` and a changelog entry.
-
 ## Out-of-date lines in this file (found 2026-12-23)
 
 - "Left from phase 03" says macOS and the BSDs run only in CI. `ci.yml` has no

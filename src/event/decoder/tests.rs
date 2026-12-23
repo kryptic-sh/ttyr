@@ -29,6 +29,20 @@ fn drain(decoder: &mut Decoder) -> Vec<Event> {
     events
 }
 
+/// Every event in `pieces`, fed in turn as reads, then flushed.
+fn decode_pieces<'a>(pieces: impl IntoIterator<Item = &'a [u8]>) -> Vec<Event> {
+    let mut decoder = Decoder::new();
+    let mut events = Vec::new();
+    for piece in pieces {
+        decoder.feed(piece);
+        while let Some(event) = decoder.next_event() {
+            events.push(event);
+        }
+    }
+    events.extend(drain(&mut decoder));
+    events
+}
+
 /// The one event in `bytes`.
 fn one(bytes: &[u8]) -> Event {
     match decode(bytes).as_slice() {
@@ -218,16 +232,8 @@ fn ss3_with_too_many_digits_is_alt_o_in_any_pieces() {
     ];
     assert_eq!(decode(b"\x1BO1092A"), expected);
     for cut in 1..7 {
-        let mut decoder = Decoder::new();
-        let mut events = Vec::new();
-        for piece in [&b"\x1BO1092A"[..cut], &b"\x1BO1092A"[cut..]] {
-            decoder.feed(piece);
-            while let Some(event) = decoder.next_event() {
-                events.push(event);
-            }
-        }
-        events.extend(drain(&mut decoder));
-        assert_eq!(events, expected, "cut at {cut}");
+        let pieces = [&b"\x1BO1092A"[..cut], &b"\x1BO1092A"[cut..]];
+        assert_eq!(decode_pieces(pieces), expected, "cut at {cut}");
     }
     // Three digits are still a modifier value: kitty's reach 256.
     assert_eq!(
@@ -1399,31 +1405,72 @@ fn a_sequence_split_anywhere_reads_the_same() {
     // record pressed Alt, so there is no Alt release).
     assert_eq!(expected.len(), CORPUS.len() + 2, "{expected:?}");
     for split in 1..whole.len() {
-        let mut decoder = Decoder::new();
-        decoder.feed(&whole[..split]);
-        let mut events = Vec::new();
-        while let Some(event) = decoder.next_event() {
-            events.push(event);
-        }
-        decoder.feed(&whole[split..]);
-        events.extend(drain(&mut decoder));
-        assert_eq!(events, expected, "split at {split}");
+        let pieces = [&whole[..split], &whole[split..]];
+        assert_eq!(decode_pieces(pieces), expected, "split at {split}");
     }
 }
 
 #[test]
 fn byte_at_a_time_reads_the_same() {
     let whole: Vec<u8> = CORPUS.concat();
-    let mut decoder = Decoder::new();
-    let mut events = Vec::new();
-    for &b in &whole {
-        decoder.feed(&[b]);
-        while let Some(event) = decoder.next_event() {
-            events.push(event);
+    assert_eq!(decode_pieces(whole.chunks(1)), decode(&whole));
+}
+
+// ── Runs of ESC ─────────────────────────────────────────────────────────────
+
+#[test]
+fn a_run_of_esc_is_escape_keys_before_the_last_two() {
+    let escape = Event::Key(legacy(KeyCode::Esc, NONE));
+    assert_eq!(
+        decode(b"\x1B\x1B\x1B[A"),
+        [escape.clone(), Event::Key(legacy(KeyCode::Up, ALT))]
+    );
+    // Alone, and before each kind of sequence, whole or split.
+    for &tail in CORPUS.iter().chain(&[&b""[..]]) {
+        let last_two = decode(&[&b"\x1B\x1B"[..], tail].concat());
+        for run in 3..6 {
+            let mut input = vec![0x1B; run];
+            input.extend_from_slice(tail);
+            let mut expected = vec![escape.clone(); run - 2];
+            expected.extend_from_slice(&last_two);
+            assert_eq!(decode(&input), expected, "{input:?}");
+            for split in 1..input.len() {
+                let pieces = [&input[..split], &input[split..]];
+                assert_eq!(
+                    decode_pieces(pieces),
+                    expected,
+                    "{input:?} split at {split}"
+                );
+            }
+            assert_eq!(decode_pieces(input.chunks(1)), expected, "{input:?}");
         }
     }
-    events.extend(drain(&mut decoder));
-    assert_eq!(events, decode(&whole));
+}
+
+/// Every call walks what is held, so a run read in pieces takes linear time
+/// only if what is held of it does not grow with it.
+#[test]
+fn no_more_than_two_bytes_of_a_run_of_esc_are_held() {
+    let mut decoder = Decoder::new();
+    for fed in 1..=100 {
+        decoder.feed(b"\x1B");
+        assert_eq!(decoder.next_event().is_some(), fed > 2, "after {fed}");
+        assert!(decoder.buf.len() - decoder.start <= 2, "after {fed}");
+    }
+}
+
+#[test]
+fn a_long_run_of_esc_does_not_overflow_the_stack() {
+    // As long as the fuzzers' longest input: at a level of recursion per
+    // `ESC`, far more than a test thread's stack holds.
+    let run = 1 << 16;
+    for (tail, key) in [(&b""[..], KeyCode::Esc), (b"[A", KeyCode::Up)] {
+        let mut input = vec![0x1B; run];
+        input.extend_from_slice(tail);
+        let events = decode(&input);
+        assert_eq!(events.len(), run - 1, "{tail:?}");
+        assert_eq!(events.last(), Some(&Event::Key(legacy(key, ALT))));
+    }
 }
 
 /// xorshift64, for repeatable noise without a dependency.

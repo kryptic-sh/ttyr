@@ -24,6 +24,13 @@ All notable changes to this project are documented here. The format follows
   (`ESC O 1 0 9` then `2` apart from `ESC O 1 0 9 2`), and with a final byte in
   the same read it was a key with a modifier value of any size. Found by the new
   `chunking` fuzz target.
+- `Decoder`, and so `Reader`: a long run of `ESC` bytes no longer overflows the
+  stack, which crashed the program, or takes time quadratic in its length when
+  it arrives in pieces. Of three or more `ESC` in a row, each but the last two
+  is now an Escape key of its own, where a run and the key after it were one key
+  with Alt: `ESC ESC ESC [ A` is Escape and Alt+Up, and was Alt+Up. `ESC ESC`
+  (Alt+Esc) and `ESC ESC [ A` (Alt+Up) read as before. Found by the fuzz
+  targets.
 
 ## [0.3.0] - 2026-11-13
 
