@@ -184,8 +184,8 @@ A move must not change behaviour, a public path or a test's name.
    `legacy_key`, `char_key`) and `decoder/paste.rs` (`Paste`, `Decoder::paste`,
    `paste_text`, `push_units`, `PASTE_END`, `MAX_PASTE`). `ESC` stays in
    `decoder.rs`. Keep `super::` paths working for `csi` and `strings`. The tests
-   point at `super::paste::MAX_PASTE`. Update the backlog's
-   `src/event/decoder.rs` paths beside `Decoder::paste` and `parse_utf8`.
+   point at `super::paste::MAX_PASTE`. Update the `src/event/decoder.rs` paths
+   in the backlog items that name `Decoder::paste` and `parse_utf8`.
 2. **`event/decoder/csi.rs`** to `csi/keys.rs` (the modifier, kitty, xterm,
    letter, tilde, rxvt and win32-input-mode key readers) and `csi/mouse.rs` (the
    mouse readers and `three`). `MAX_CSI`, `parse_params`, `flat`, `one_based`
@@ -226,14 +226,17 @@ A move must not change behaviour, a public path or a test's name.
 ### Renames
 
 10. **Constants and `RawTty`**, one commit each. Update the fuzz docs and the
-    backlog entries that name them.
+    files in `docs/` that name them.
 11. **The four `fuzz.yml` variables.** Proven by a run of `fuzz.yml`.
 12. **`TAG` in `ci.yml`.** Its steps run only on a tag, so only the next release
     proves it. Check every `$TTYR_TAG` has its `env:` line.
 13. **Test names**, a commit per test file.
     `the_controlling_terminal_entry_points` passes its own path to a child with
-    `--exact`, and `CHILD_TTY`'s doc links to it: change both with the name.
-    Proven by the same count of tests before and after.
+    `--exact`, and `CHILD_TTY`'s doc links to it: change both with the name, and
+    the backlog items that name it
+    ([real-terminal checks](../backlog/real-terminal-checks.md),
+    [child-process tests](../backlog/child-process-tests.md)). Proven by the
+    same count of tests before and after.
 
 ### Idiom
 
@@ -259,9 +262,11 @@ No slice changes behaviour or public API, so none needs a changelog entry.
 - Tests reach private items by path: `super::MAX_PASTE` and `Decoder`'s `buf`
   and `start` (decoder), `super::super::on` and `restore_after_panic` (guard).
   Slices 1 and 5 move two of these.
-- `docs/backlog.md` names files and private symbols: `Decoder::paste`, `flat`,
-  `parse_utf8`, `layout_char`. `fuzz/src/lib.rs`'s module doc says each target
-  is one function there, and the backlog's "Fuzzing" says their invariants are.
+- `docs/` names files and private symbols: `Decoder::paste`, `flat` and
+  `parse_utf8` in the backlog items, `layout_char` in
+  [windows.md](../windows.md). `fuzz/src/lib.rs`'s module doc says each target
+  is one function there, and [testing.md](../testing.md) says their invariants
+  are documented there.
 - `fuzz.yml` takes every file in `fuzz/fuzz_targets/` as a target, so the new
   fuzz modules go in `fuzz/src/`.
 - There is no `include_str!`, `#[path]` or `module_path!`, and no script in CI
@@ -283,12 +288,14 @@ tag-only steps.
   the Windows files: land or close it before slices 6 and 8.
 - **Pull request 2** (`actions/cache`) edits `fuzz.yml`: land it before
   slice 11.
-- **Plan 07** has nothing left that touches these files. **Plan 08** changes
-  other repositories; tmxr and hjkl already require `ttyr` 0.3.
-- **Plan 09** is open until a release has gone out through `ci.yml`, and
-  `v0.3.1` is the first to try it. A fix it needs there lands before slice 12.
-- The backlog's `Vec<u32>` for device attributes is a public type change that
-  waits for the owner. If approved, land it after slice 9.
+- **Plan 08** changes other repositories; tmxr and hjkl already require `ttyr`
+  0.3.
+- **The [release check](../backlog/release-verification.md)** is open until a
+  release has gone out through `ci.yml`, and `v0.3.1` is the first tag to try
+  it. A fix it needs there lands before slice 12.
+- **[`Vec<u32>` for device attributes](../backlog/device-attributes-above-u16.md)**
+  is a public type change that waits for the owner. If approved, land it after
+  slice 9.
 
 ## Left alone
 

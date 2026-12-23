@@ -5,7 +5,7 @@ name: CI
 # tag the GitHub Release with its notes from CHANGELOG.md, then crates.io.
 # Pushes to main also rehearse the release. The checks and the release steps
 # that have one are the shared actions of kryptic-sh/actions, pinned by
-# commit, as in tmxr's pipeline; see docs/plan/09-ci-actions.md.
+# commit, as in tmxr's pipeline.
 #
 # Release jobs live in this file (not an `on: release` workflow) because
 # releases created with GITHUB_TOKEN do not fire downstream triggers.

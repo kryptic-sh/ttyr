@@ -1,5 +1,5 @@
 //! Queries to the terminal, each a [`Command`] that only writes the
-//! question: the answer arrives later as an `Event::Report` (02's
+//! question: the answer arrives later as an `Event::Report` (a
 //! [`Report`](crate::event::Report)), read like any other event, so nothing
 //! blocks on a terminal that never answers.
 //!

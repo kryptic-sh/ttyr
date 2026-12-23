@@ -11,9 +11,9 @@ apps.
 crossterm's `Command` with `queue!` and `execute!` (`ttyr::command`), the output
 commands (`ttyr::cursor`, `ttyr::style`, `ttyr::terminal`), the terminal's size,
 raw mode, modes, restore guard and capability queries (`ttyr::terminal`), and a
-ratatui backend (`ttyr::backend`, with the `ratatui` feature). Windows has not
-run on a real machine yet; what is left is in
-[docs/plan](docs/plan/00-index.md).
+ratatui backend (`ttyr::backend`, with the `ratatui` feature). What has been
+measured on Windows is in [docs/windows.md](docs/windows.md); what is left is in
+[the backlog](docs/backlog/README.md) and [the plans](docs/plan/README.md).
 
 ## Porting from crossterm
 

@@ -34,10 +34,10 @@ const LONGEST_HELD: usize = 1025;
 
 /// The most events a target checks from one input. A win32-input-mode
 /// record's repeat count (`Rc`, up to 65535) makes that many events from
-/// about twenty bytes, by design (see docs/backlog.md), so a fuzzer's input
-/// of such records would take minutes; past this many the rest of the
-/// input goes unchecked. Plain input makes at most one event a byte, far
-/// below it.
+/// about twenty bytes, by design (see docs/backlog/key-repeat-count-cap.md),
+/// so a fuzzer's input of such records would take minutes; past this many
+/// the rest of the input goes unchecked. Plain input makes at most one event
+/// a byte, far below it.
 const MAX_EVENTS: usize = 1 << 20;
 
 /// `data` cut into chunks whose lengths follow `pattern` in turn (empty
