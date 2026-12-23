@@ -227,8 +227,10 @@ stable by ci.yml's `fuzz-replay` job.
 
 - **One `cargo test --all-features` run failed once and did not again in 43
   runs** (2026-11-10, load average around 12 from other sessions' builds). Which
-  test it was was not kept; the reader's pty tests wait on timing and are the
-  likeliest. Keep the failing test's name if it happens again.
+  test it was was not kept. The likely cause, not proven, is
+  `a_long_burst_arrives_whole`: with no escape timeout, a slow writer let
+  `ESC [` end a read, which was read as Alt+[ (seen on CI, run 51305478023). The
+  test now sets a timeout. Keep the failing test's name if it happens again.
 
 ## Phase 07 in progress (Windows)
 

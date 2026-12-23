@@ -116,6 +116,9 @@ fn a_long_burst_arrives_whole() {
     let _serial = serial();
     let (mut term, tty) = pty();
     let mut reader = Reader::from_fd(tty).unwrap();
+    // A slow writer can leave a read ending inside a sequence: with no
+    // escape timeout, what is held would be read as typed (`ESC [` as Alt+[).
+    reader.set_escape_timeout(Some(LONG));
     // Far more than one read, and than the pty holds: the writer blocks
     // until the reader drains it.
     let burst: Vec<u8> = b"\x1B[1;5Ah".repeat(8 * 1024);
