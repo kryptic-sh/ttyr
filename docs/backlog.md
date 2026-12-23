@@ -7,6 +7,69 @@ What is not done yet, and why.
 - **Consumers not surveyed**: gpur, pikr, sqeel, hodl and the other ratatui
   apps' use of crossterm (01's Consumers lists tmxr's and hjkl's).
 
+## The scheduled Fuzz runs fail (found 2026-12-23)
+
+Run 51292920312 of `fuzz.yml` (scheduled, at `5c4eb32`) failed in every target:
+`decoder`, `keys` and `reports` on an AddressSanitizer stack overflow,
+`chunking` on libFuzzer's 10-second timeout. Each of the four stack traces
+alternates between two frames. The traces are not symbolised and the crashing
+inputs, uploaded as `crash-<target>` artifacts, were not read. Every scheduled
+run since 2026-12-04 failed; the last success was 2026-12-03. Only this run's
+log was read.
+
+Read in `src/event/decoder.rs`, not reproduced:
+
+- **One level of recursion per `ESC`.** `parse` sends `ESC` to `parse_esc`,
+  which sends a second `ESC` to `parse_alt`, which calls `parse` on the rest.
+  This fits the two alternating frames.
+- **No bound on the run.** `Decoder::feed` appends without limit and
+  `Decoder::next` hands `parse` everything pending. `MAX_CSI`, `MAX_STRING` and
+  `MAX_PASTE` bound other forms only; the fuzzers' `-max_len` is the only limit
+  there.
+- **A whole run reads as one key.** `parse_alt` adds Alt to a key that already
+  has it, so by this reading any number of `ESC` bytes, then a flush, is one
+  Alt+Esc.
+- **The timeout may be the same cause (a guess).** A held run is walked again on
+  each `next_event` call, so one fed in small chunks costs quadratic time.
+
+Likely fix: in `parse_esc`, when the second and third bytes are both `ESC`,
+return the first as Escape without recursing, which holds the depth at two and
+keeps `ESC ESC` and `ESC ESC [ A` as they are (`fork_esc_esc_is_alt_esc`). It
+changes what a longer run decodes to, so it needs a test, the minimised inputs
+under `fuzz/regressions/` and a changelog entry.
+
+## Out-of-date lines in this file (found 2026-12-23)
+
+- "Left from phase 03" says macOS and the BSDs run only in CI. `ci.yml` has no
+  BSD job.
+- Two entries under "Left from the 0.1.0 review" call 0.2.0 the next release.
+  0.3.0 has shipped.
+
+## Write a refactor plan: file sizes, seams and names (asked by the owner, 2026-12-23)
+
+`AGENTS.md` now carries the org-wide rules on file size, seams, splitting and
+naming. Write the plan that brings this repo in line with them, as
+`docs/plan/NN-file-splits.md`, listed in `docs/plan/00-index.md`. No split
+starts before the plan is reviewed.
+
+No file is past the limits (1,500 production or 3,000 test lines) at `5c4eb32`,
+so the plan may turn out to be a short list, or to find nothing to do. The
+largest are `fuzz/src/lib.rs` (707), `src/event/console.rs` (634),
+`src/event/decoder/csi.rs` (630) production lines.
+
+The plan needs:
+
+- **Seams.** Read each file whole and list its responsibilities; name each new
+  module for what it owns. The line counts say where to look, not where to cut.
+- **Long functions** that need cutting at their steps, whatever their file's
+  size (not measured yet).
+- **Names** that break the naming rules, listed from a read of the constants,
+  tests, modules and environment variables (not checked yet; ttyr is a library,
+  with no config keys or CLI flags). Names taken from crossterm stay. Existing
+  names that break the rules are renamed too, each in a commit of its own.
+- **Order:** one slice per file, set against the other open plans and branches
+  that touch the same files.
+
 ## Scope PR CI runs to the jobs a change needs (asked by the owner, 2026-11-28)
 
 A pull request runs every CI job, whatever files it touches. Run only the jobs
