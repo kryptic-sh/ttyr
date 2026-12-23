@@ -6,14 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-23
+
 ### Changed
 
-- Releases are cut by CI through the shared kryptic-sh/actions. The GitHub
-  Release takes its notes from this changelog's section for the tag, and a tag
-  whose version differs from `Cargo.toml`'s, or that has no changelog section,
-  now fails before anything publishes. The crate is then published to crates.io
-  and the version confirmed there. Pushes to main rehearse the release in
-  dry-run. CI also runs cargo-audit now, beside cargo-deny.
+- The GitHub Release's notes are this changelog's section for the version, where
+  GitHub generated them.
 
 ### Fixed
 
@@ -22,15 +20,16 @@ All notable changes to this project are documented here. The format follows
   read or split across reads. It was given up as `Event::Unknown` of every byte
   that had arrived, so where it ended depended on how the input was split
   (`ESC O 1 0 9` then `2` apart from `ESC O 1 0 9 2`), and with a final byte in
-  the same read it was a key with a modifier value of any size. Found by the new
-  `chunking` fuzz target.
+  the same read it was a key with a modifier value of any size.
 - `Decoder`, and so `Reader`: a long run of `ESC` bytes no longer overflows the
   stack, which crashed the program, or takes time quadratic in its length when
-  it arrives in pieces. Of three or more `ESC` in a row, each but the last two
-  is now an Escape key of its own, where a run and the key after it were one key
-  with Alt: `ESC ESC ESC [ A` is Escape and Alt+Up, and was Alt+Up. `ESC ESC`
-  (Alt+Esc) and `ESC ESC [ A` (Alt+Up) read as before. Found by the fuzz
-  targets.
+  it arrives in pieces. Every earlier version is affected, on every OS: update
+  if your program reads terminal input with `Reader` or `Decoder`. Of three or
+  more `ESC` in a row, each but the last two is now an Escape key of its own,
+  where the whole run, with any key after it, was one key with Alt:
+  `ESC ESC ESC` in one read is Escape and Alt+Esc, and was Alt+Esc;
+  `ESC ESC ESC [ A` is Escape and Alt+Up, and was Alt+Up. `ESC ESC` (Alt+Esc)
+  and `ESC ESC [ A` (Alt+Up) read as before.
 
 ## [0.3.0] - 2026-11-13
 
@@ -302,7 +301,8 @@ All notable changes to this project are documented here. The format follows
   that terminal.
 - A `serde` feature deriving `Serialize` and `Deserialize` on every event type.
 
-[Unreleased]: https://github.com/kryptic-sh/ttyr/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/kryptic-sh/ttyr/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/kryptic-sh/ttyr/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/kryptic-sh/ttyr/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/kryptic-sh/ttyr/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/kryptic-sh/ttyr/releases/tag/v0.1.0
