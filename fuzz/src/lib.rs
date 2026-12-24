@@ -119,10 +119,10 @@ fn check_event(event: &Event) {
 /// go by a fixed tail of bytes, so the decoder never holds without bound.
 ///
 /// The tail is a paste end marker (ending a bracketed paste the input
-/// began), the same marker as win32-input-mode text records (ending one
-/// that text records began, which a nested decoder holds), and more than
-/// [`LONGEST_HELD`] plain bytes (which end or cap any sequence), then a
-/// flush. After it nothing may be pending.
+/// began, or the dropping of a string too long to read), the same marker as
+/// win32-input-mode text records (ending one that text records began, which
+/// a nested decoder holds), and more than [`LONGEST_HELD`] plain bytes (which
+/// end or cap any sequence), then a flush. After it nothing may be pending.
 pub fn decoder(data: &[u8]) {
     let [flags, rest @ ..] = data else {
         return;
@@ -201,10 +201,10 @@ impl Iterator for Reads<'_> {
 /// never takes what it holds as complete. The one place a cut may change
 /// the events is a flush (`Decoder::flush_event`, which takes the bytes so
 /// far as all there is: a lone `ESC` is Escape, `ESC` and one byte
-/// Alt+that key, `CSI n $` rxvt's Shift+key), and the reader flushes only
-/// when nothing more arrives or after its escape timeout
-/// (`Reader::wait`), so that is not a cut the decoder can see. Both runs
-/// therefore flush once, at the end.
+/// Alt+that key, `CSI n $` rxvt's Shift+key, an unfinished string that is not
+/// read is typing), and the reader flushes only when nothing more arrives or
+/// after its escape timeout (`Reader::wait`), so that is not a cut the
+/// decoder can see. Both runs therefore flush once, at the end.
 pub fn chunking(data: &[u8]) {
     let [flags, p0, p1, p2, rest @ ..] = data else {
         return;

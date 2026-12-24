@@ -1,15 +1,21 @@
 //! The string sequences terminals answer with: OSC colour answers and
-//! XTVERSION's DCS.
+//! XTVERSION's DCS, which are read, and those only kept from being typed.
 
 use super::{ESC, Input, Parsed, parse_alt};
 use crate::event::{ColorSlot, Event, Report, TerminalColor};
 
-/// The longest string sequence read before it is given up as noise.
-const MAX_STRING: usize = 1024;
+/// The longest string sequence read. One that is longer is given up, and
+/// the rest of it dropped (see [`rest_of_string`]).
+pub(super) const MAX_STRING: usize = 1024;
 
-/// The most digits an OSC number has before `;` (OSC 104 among them); more,
-/// and `ESC ]` was Alt+] followed by typing.
-const MAX_OSC_DIGITS: usize = 3;
+/// The most dropped of a string too long to read while its end is waited
+/// for, so that one that never ends cannot swallow the input for ever. Far
+/// above any answer a terminal sends, a clipboard's among them.
+pub(super) const MAX_DROPPED_STRING: usize = 16 << 20;
+
+/// The most digits an OSC number has before `;` (kitty's clipboard, 5522, and
+/// iTerm2's 1337 among them); more, and `ESC ]` was Alt+] followed by typing.
+const MAX_OSC_DIGITS: usize = 4;
 
 /// Where a string sequence's body ends.
 enum StringEnd {
@@ -60,9 +66,47 @@ fn parse_string(buf: &[u8], read: impl FnOnce(&[u8]) -> Option<Event>) -> Parsed
             Some(event) => Parsed::Event(event, len),
             None => Parsed::unknown(&buf[..len]),
         },
-        StringEnd::Incomplete if buf.len() > MAX_STRING => Parsed::unknown(buf),
+        // An `ESC` last may be the first of the ST, so it is left with
+        // the rest.
+        StringEnd::Incomplete if buf.len() > MAX_STRING => {
+            Parsed::LongString(buf.len() - usize::from(buf.ends_with(&[ESC])))
+        }
         StringEnd::Incomplete => Parsed::Incomplete,
         StringEnd::Broken { at } => Parsed::unknown(&buf[..2 + at]),
+    }
+}
+
+/// What to do with the bytes that follow a string given up as too long.
+pub(super) enum Rest {
+    /// Drop this many: the string is over, and what follows them is read.
+    Over(usize),
+    /// Drop this many: the string goes on.
+    More(usize),
+}
+
+/// How much of `buf` is the rest of a string too long to read, of which
+/// `room` more bytes of text are dropped at most. It is over at BEL or ST,
+/// dropped with it, and at what cannot be in a string (see [`string_end`]),
+/// which is left to be read: an `ESC` that begins another sequence, or any
+/// other control byte, CAN and SUB among them.
+pub(super) fn rest_of_string(buf: &[u8], room: usize) -> Rest {
+    // Read no further than an ST after the most text, so that where the
+    // rest ends does not depend on how much has arrived.
+    let buf = &buf[..buf.len().min(room + 2)];
+    match string_end(buf) {
+        // The length counts an introducer, which the rest does not have.
+        StringEnd::End { text, len } if text <= room => Rest::Over(len - 2),
+        StringEnd::Broken { at } if at <= room => Rest::Over(at),
+        StringEnd::End { .. } | StringEnd::Broken { .. } => Rest::Over(room),
+        StringEnd::Incomplete => {
+            // An `ESC` last waits for the byte after it.
+            let text = buf.len() - usize::from(buf.ends_with(&[ESC]));
+            if text > room {
+                Rest::Over(room)
+            } else {
+                Rest::More(text)
+            }
+        }
     }
 }
 
@@ -156,23 +200,42 @@ fn three<'a>(
     fields.next().is_none().then_some(rgb)
 }
 
-/// `ESC P >`: XTVERSION's answer, `DCS > | text ST`, or Alt+P and typing.
+/// `ESC P >`: XTVERSION's answer, `DCS > | text ST`, or another string.
 pub(super) fn parse_dcs(buf: &[u8], input: Input) -> Parsed {
     match buf.get(3) {
         None => return Parsed::Incomplete,
         Some(b'|') => {}
-        Some(_) => {
-            return parse_alt(
-                buf,
-                Input {
-                    at_end: false,
-                    ..input
-                },
-            );
-        }
+        Some(_) => return parse_unread(buf, input),
     }
     parse_string(buf, |text| {
         let version = std::str::from_utf8(&text[2..]).ok()?;
         Some(Event::Report(Report::TerminalVersion(version.to_owned())))
     })
+}
+
+/// A string that is not read: a title report (`ESC ] l`, `ESC ] L`), a DCS
+/// other than XTVERSION's, an APC. It is held to its end and given up as
+/// unknown, or dropped where it is too long, so that none of it is typed.
+///
+/// Its introducer is also Alt and a key typed by hand: so a flush before its
+/// end, or a byte that cannot be in a string, reads it as that key, and what
+/// follows as typing.
+pub(super) fn parse_unread(buf: &[u8], input: Input) -> Parsed {
+    // As far as `parse_string` reads.
+    let head = &buf[..buf.len().min(MAX_STRING + 1)];
+    let end = string_end(&head[2..]);
+    let unfinished = matches!(end, StringEnd::Incomplete) && head.len() <= MAX_STRING;
+    if unfinished && !input.at_end {
+        return Parsed::Incomplete;
+    }
+    if unfinished || matches!(end, StringEnd::Broken { .. }) {
+        return parse_alt(
+            buf,
+            Input {
+                at_end: false,
+                ..input
+            },
+        );
+    }
+    parse_string(buf, |_| None)
 }

@@ -1229,6 +1229,239 @@ fn a_paste_with_no_end_is_given_up_at_its_cap() {
     );
 }
 
+// ── Strings too long to read ────────────────────────────────────────────────
+
+/// How each kind of string starts: the clipboard's OSC and kitty's,
+/// XTVERSION's DCS, title reports, another DCS and an APC.
+const STRING_STARTS: [&[u8]; 7] = [
+    b"\x1B]52;c;",
+    b"\x1B]5522;",
+    b"\x1BP>|",
+    b"\x1B]l",
+    b"\x1B]L",
+    b"\x1BP1+r",
+    b"\x1B_G",
+];
+
+/// `start` and text with no end, `len` bytes in all.
+fn string_of(start: &[u8], len: usize) -> Vec<u8> {
+    let mut bytes = start.to_vec();
+    bytes.resize(len, b'a');
+    bytes
+}
+
+/// Asserts that `input` reads as `expected` whole, split at every point from
+/// `from` on, and a byte at a time.
+fn assert_in_any_pieces(input: &[u8], from: usize, expected: &[Event]) {
+    assert_eq!(decode(input), expected, "whole");
+    for cut in from..input.len() {
+        let pieces = [&input[..cut], &input[cut..]];
+        assert_eq!(decode_pieces(pieces), expected, "cut at {cut}");
+    }
+    assert_eq!(decode_pieces(input.chunks(1)), expected, "a byte at a time");
+}
+
+#[test]
+fn a_string_is_held_to_its_end_and_none_of_it_is_typed() {
+    let after = Event::Key(legacy(KeyCode::Char('b'), NONE));
+    for start in STRING_STARTS {
+        for end in [&b"\x07"[..], b"\x1B\\"] {
+            let string = [start, b"abc", end].concat();
+            let input = [&string[..], b"b"].concat();
+            // XTVERSION's is the one of these read into a report.
+            let event = if start == b"\x1BP>|" {
+                Event::Report(Report::TerminalVersion("abc".into()))
+            } else {
+                Event::Unknown(string)
+            };
+            assert_in_any_pieces(&input, 1, &[event, after.clone()]);
+        }
+    }
+}
+
+/// Alt+], Alt+P and Alt+_ are how strings start: typed by hand, a flush reads
+/// them, and what was typed after them, and a byte that cannot be in a string
+/// does so without one.
+#[test]
+fn alt_and_a_strings_introducer_typed_by_hand_is_read_as_typed() {
+    let alt_bracket = legacy(KeyCode::Char(']'), ALT);
+    let alt_p = legacy(KeyCode::Char('p'), ALT | SHIFT).with_shifted(Some('P'));
+    let alt_underscore = legacy(KeyCode::Char('_'), ALT);
+    let text = |c| legacy(KeyCode::Char(c), NONE);
+    let shift_l = legacy(KeyCode::Char('l'), SHIFT).with_shifted(Some('L'));
+    for (input, keys) in [
+        (&b"\x1B]"[..], vec![alt_bracket.clone()]),
+        (b"\x1BP", vec![alt_p.clone()]),
+        (b"\x1B_", vec![alt_underscore.clone()]),
+        (b"\x1B]ls", vec![alt_bracket.clone(), text('l'), text('s')]),
+        (b"\x1B]L", vec![alt_bracket, shift_l]),
+        (b"\x1BPab", vec![alt_p.clone(), text('a'), text('b')]),
+        (b"\x1BP>a", vec![alt_p.clone(), text('>'), text('a')]),
+        (
+            b"\x1B_ab",
+            vec![alt_underscore.clone(), text('a'), text('b')],
+        ),
+    ] {
+        let keys: Vec<_> = keys.into_iter().map(Event::Key).collect();
+        let mut decoder = Decoder::new();
+        decoder.feed(input);
+        assert_eq!(decoder.next_event(), None, "{input:?}");
+        assert_eq!(drain(&mut decoder), keys, "{input:?}");
+    }
+    let enter = Event::Key(legacy(KeyCode::Enter, NONE));
+    for (input, key) in [(&b"\x1BPa\r"[..], alt_p), (b"\x1B_a\r", alt_underscore)] {
+        let mut decoder = Decoder::new();
+        decoder.feed(input);
+        let events: Vec<_> = std::iter::from_fn(|| decoder.next_event()).collect();
+        assert_eq!(
+            events,
+            [Event::Key(key), Event::Key(text('a')), enter.clone()],
+            "{input:?}"
+        );
+    }
+}
+
+#[test]
+fn a_string_too_long_to_read_is_dropped_up_to_its_end() {
+    let after = Event::Key(legacy(KeyCode::Char('b'), NONE));
+    for start in STRING_STARTS {
+        for end in [&b"\x07"[..], b"\x1B\\"] {
+            let mut input = string_of(start, 3 * super::strings::MAX_STRING);
+            let given_up = input[..super::strings::MAX_STRING + 1].to_vec();
+            input.extend_from_slice(end);
+            input.push(b'b');
+            let expected = [Event::Unknown(given_up), after.clone()];
+            assert_in_any_pieces(&input, 1, &expected);
+        }
+    }
+}
+
+/// An end inside the longest string is read with it; one across or past that
+/// is dropped with the rest, none of it read as typed.
+#[test]
+fn a_strings_end_at_the_longest_one_read_is_never_typed() {
+    let longest = super::strings::MAX_STRING + 1;
+    for start in STRING_STARTS {
+        for end in [&b"\x07"[..], b"\x1B\\"] {
+            for len in longest - 3..longest + 3 {
+                let mut input = string_of(start, len);
+                input.extend_from_slice(end);
+                let whole = input.len() <= longest;
+                input.push(b'b');
+                let events = decode(&input);
+                let [string, after] = events.as_slice() else {
+                    panic!("{start:?} {end:?} {len}: {events:?}");
+                };
+                assert_eq!(after, &Event::Key(legacy(KeyCode::Char('b'), NONE)));
+                match string {
+                    Event::Report(Report::TerminalVersion(_)) => assert!(whole, "{len}"),
+                    Event::Unknown(bytes) if whole => assert_eq!(bytes, &input[..len + end.len()]),
+                    // An `ESC` last of what is read is left with the rest.
+                    Event::Unknown(bytes) => assert_eq!(bytes, &input[..len.min(longest)]),
+                    other => panic!("{start:?} {end:?} {len}: {other:?}"),
+                }
+                assert_in_any_pieces(&input, len - 4, &events);
+            }
+        }
+    }
+}
+
+/// What cannot be in a string ends a dropped one, as it ends a short one,
+/// and is read: so a key gets out of a string whose end was lost.
+#[test]
+fn what_cannot_be_in_a_string_ends_a_dropped_one() {
+    let key = |key, modifiers| Event::Key(legacy(key, modifiers));
+    let ctrl = |c| key(KeyCode::Char(c), CTRL);
+    let cases: [(&[u8], Event); 8] = [
+        (b"\r", key(KeyCode::Enter, NONE)),
+        (b"\x03", ctrl('c')),
+        // CAN and SUB.
+        (b"\x18", ctrl('x')),
+        (b"\x1A", ctrl('z')),
+        (b"\x1B[A", key(KeyCode::Up, NONE)),
+        (b"\x1Bx", key(KeyCode::Char('x'), ALT)),
+        (b"\x1B\x1B", key(KeyCode::Esc, ALT)),
+        (b"\x1B[200~hi\x1B[201~", Event::Paste("hi".into())),
+    ];
+    let start = string_of(STRING_STARTS[0], 2 * super::strings::MAX_STRING);
+    let given_up = Event::Unknown(start[..super::strings::MAX_STRING + 1].to_vec());
+    for (tail, event) in cases {
+        let input = [&start[..], tail].concat();
+        assert_in_any_pieces(&input, start.len() - 1, &[given_up.clone(), event]);
+    }
+}
+
+/// An `ESC` may be the first byte of the ST, so it waits for the second, at
+/// a flush too.
+#[test]
+fn an_esc_in_a_dropped_string_waits_past_a_flush() {
+    let mut decoder = Decoder::new();
+    decoder.feed(&string_of(STRING_STARTS[0], 2 * super::strings::MAX_STRING));
+    decoder.feed(b"\x1B");
+    assert!(matches!(decoder.next_event(), Some(Event::Unknown(_))));
+    assert_eq!(decoder.flush_event(), None);
+    decoder.feed(b"\\b");
+    assert_eq!(
+        drain(&mut decoder),
+        [Event::Key(legacy(KeyCode::Char('b'), NONE))]
+    );
+}
+
+#[test]
+fn a_string_with_no_end_is_dropped_up_to_its_bound() {
+    use super::strings::{MAX_DROPPED_STRING, MAX_STRING};
+    let start = STRING_STARTS[0];
+    let longest = string_of(start, MAX_STRING + 1 + MAX_DROPPED_STRING);
+    let given_up = Event::Unknown(longest[..MAX_STRING + 1].to_vec());
+    let key = |key, modifiers| Event::Key(legacy(key, modifiers));
+    let b = key(KeyCode::Char('b'), NONE);
+    // What follows the bound is read; an end at the bound is still the
+    // string's.
+    let cases: [(&[u8], Vec<Event>); 3] = [
+        (b"b", vec![b.clone()]),
+        (b"\x1B\\b", vec![b.clone()]),
+        (
+            b"a\x07",
+            vec![key(KeyCode::Char('a'), NONE), key(KeyCode::Char('g'), CTRL)],
+        ),
+    ];
+    for (tail, after) in cases {
+        let input = [&longest[..], tail].concat();
+        let expected = [vec![given_up.clone()], after].concat();
+        for chunk in [usize::MAX, MAX_DROPPED_STRING / 3] {
+            let pieces = input.chunks(chunk.min(input.len()));
+            assert_eq!(decode_pieces(pieces), expected, "{tail:?} by {chunk}");
+        }
+        // Cut inside the end.
+        for cut in longest.len() - 1..input.len() {
+            let pieces = [&input[..cut], &input[cut..]];
+            assert_eq!(decode_pieces(pieces), expected, "{tail:?} cut at {cut}");
+        }
+    }
+}
+
+/// The console's answers reach win32-input-mode as text records, read by a
+/// decoder of their own: a long one is dropped there too, and a key typed
+/// meanwhile is still read.
+#[test]
+fn a_long_string_in_text_records_is_dropped_too() {
+    let string = string_of(STRING_STARTS[0], 2 * super::strings::MAX_STRING);
+    let given_up = Event::Unknown(string[..super::strings::MAX_STRING + 1].to_vec());
+    let mut input = text_records(std::str::from_utf8(&string).unwrap());
+    input.extend_from_slice(b"\x1B[65;30;97;1;0;1_");
+    input.extend(text_records("aaa\x1B\\b"));
+    let a =
+        KeyEvent::new(KeyCode::Char('a'), KeyModifiers::NONE).with_encoding(KeyEncoding::Windows);
+    assert_eq!(
+        decode(&input),
+        [
+            given_up,
+            Event::Key(a),
+            Event::Key(legacy(KeyCode::Char('b'), NONE)),
+        ]
+    );
+}
+
 // ── Reports ─────────────────────────────────────────────────────────────────
 
 #[test]

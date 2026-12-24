@@ -6,6 +6,29 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- `Decoder::next_event` now holds `ESC _`, and what follows `ESC P`, `ESC _`,
+  `ESC ] l` or `ESC ] L`, until the string ends, a byte that cannot be in one
+  comes, or the decoder is flushed. In the last two cases they read as Alt+that
+  key and typing, as before. A `Reader` flushes by itself once its escape
+  timeout, if set, has passed.
+
+### Fixed
+
+- `Decoder`, and so `Reader`: string answers from the terminal are no longer
+  read as typed keys. One too long to read (an OSC, such as the clipboard's OSC
+  52, or XTVERSION's DCS) is dropped up to its BEL or ST, its first bytes still
+  `Event::Unknown`; an `ESC` that begins another sequence, or any other control
+  byte, ends it too and is read, and one that never ends is dropped for many
+  megabytes only. OSC numbers of four digits (kitty's clipboard OSC 5522,
+  iTerm2's OSC 1337), title reports (`ESC ] l`, `ESC ] L`), DCS other than
+  XTVERSION's (XTGETTCAP and DECRQSS answers) and APC (kitty graphics answers)
+  were typed at any length, and are now `Event::Unknown`. Versions 0.1.0 to
+  0.3.1 are affected, on every OS: update if your program's terminal can be
+  asked for any of these, and give such a program's `Reader` an escape timeout,
+  so that a reply split across reads stays whole (see `docs/decoding.md`).
+
 ## [0.3.1] - 2026-12-23
 
 ### Changed

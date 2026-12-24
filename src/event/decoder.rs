@@ -33,6 +33,17 @@ const MAX_PASTE: usize = 16 << 20;
 ///
 /// Of three or more `ESC` in a row, each but the last two is Escape.
 ///
+/// A string (OSC, DCS or APC) too long to read is given up as
+/// [`Event::Unknown`], its first bytes, and the rest of it is dropped: up to
+/// its BEL or ST, or to a byte that cannot be in it (an `ESC` that begins
+/// another sequence, or any other control byte), which is read as typed. One
+/// that never ends is dropped for many megabytes, then what follows is read.
+///
+/// Title reports (`ESC ] l`, `ESC ] L`), DCS other than XTVERSION's and APC
+/// are not read: each is held to its end and is [`Event::Unknown`]. Their
+/// introducers are also Alt and a key, so a flush before the end reads them as
+/// that, and what follows as typing.
+///
 /// ```
 /// use ttyr::event::{Decoder, Event, KeyCode, KeyEvent, KeyModifiers};
 ///
@@ -51,6 +62,9 @@ pub struct Decoder {
     start: usize,
     /// Inside a bracketed paste, which begins at `start`.
     paste: Option<Paste>,
+    /// Inside a string too long to read: how much of the rest of it has
+    /// been dropped.
+    long_string: Option<usize>,
     /// What spans win32-input-mode's key records: the key held, and half a
     /// surrogate pair.
     console: ConsoleKeys,
@@ -99,8 +113,9 @@ impl Decoder {
 
     /// The next event, taking the bytes fed so far as all there is: a lone
     /// `ESC` is Escape, and `ESC` with one byte after it is Alt+that key.
-    /// A longer sequence that has begun is still held, as is a bracketed
-    /// paste, which ends only with its end marker. (A paste whose end marker
+    /// A longer sequence that has begun is still held (but see the type's
+    /// docs on strings that are not read), as is a bracketed paste, which
+    /// ends only with its end marker. (A paste whose end marker
     /// has not come after many megabytes is given up as
     /// [`Event::Unknown`], its start marker and the bytes held, and what
     /// follows is read as typed.)
@@ -150,10 +165,15 @@ impl Decoder {
                     return Some(event);
                 }
             }
-            let pending = &self.buf[self.start..];
             if let Some(paste) = self.paste {
                 return self.paste(paste);
             }
+            if let Some(dropped) = self.long_string
+                && !self.drop_string(dropped)
+            {
+                return None;
+            }
+            let pending = &self.buf[self.start..];
             if pending.is_empty() {
                 return None;
             }
@@ -161,6 +181,12 @@ impl Decoder {
                 Parsed::Event(event, len) => {
                     self.start += len;
                     return Some(event);
+                }
+                Parsed::LongString(len) => {
+                    let given_up = pending[..len].to_vec();
+                    self.start += len;
+                    self.long_string = Some(0);
+                    return Some(Event::Unknown(given_up));
                 }
                 Parsed::PasteStart(len) => {
                     self.paste = Some(Paste {
@@ -186,6 +212,24 @@ impl Decoder {
                     }
                 }
                 Parsed::Incomplete => return None,
+            }
+        }
+    }
+
+    /// Drops what has arrived of the rest of a string too long to read,
+    /// `dropped` bytes of which are gone: whether it is over.
+    fn drop_string(&mut self, dropped: usize) -> bool {
+        let room = strings::MAX_DROPPED_STRING - dropped;
+        match strings::rest_of_string(&self.buf[self.start..], room) {
+            strings::Rest::Over(len) => {
+                self.start += len;
+                self.long_string = None;
+                true
+            }
+            strings::Rest::More(len) => {
+                self.start += len;
+                self.long_string = Some(dropped + len);
+                false
             }
         }
     }
@@ -288,6 +332,9 @@ enum Parsed {
     Event(Event, usize),
     /// A bracketed paste begins, after this many bytes.
     PasteStart(usize),
+    /// A string too long to read: how many bytes of it are given up as
+    /// unknown, the rest to be dropped.
+    LongString(usize),
     /// A Windows console key record (win32-input-mode), and how many bytes
     /// it took; the decoder's [`ConsoleKeys`] makes it an event, or not.
     ConsoleKey(KeyRecord, usize),
@@ -401,6 +448,9 @@ fn parse_esc(buf: &[u8], input: Input) -> Parsed {
         b'O' => parse_ss3(buf, input),
         b']' if buf[2].is_ascii_digit() => strings::parse_osc(buf, input),
         b'P' if buf[2] == b'>' => strings::parse_dcs(buf, input),
+        // Title reports, other DCS and APC.
+        b']' if matches!(buf[2], b'l' | b'L') => strings::parse_unread(buf, input),
+        b'P' | b'_' => strings::parse_unread(buf, input),
         _ => parse_alt(buf, input),
     }
 }
@@ -416,7 +466,10 @@ fn parse_alt(buf: &[u8], input: Input) -> Parsed {
             Parsed::key(key, len + 1)
         }
         Parsed::Incomplete => Parsed::Incomplete,
-        Parsed::Event(..) | Parsed::PasteStart(_) | Parsed::ConsoleKey(..) => Parsed::escape(),
+        Parsed::Event(..)
+        | Parsed::PasteStart(_)
+        | Parsed::LongString(_)
+        | Parsed::ConsoleKey(..) => Parsed::escape(),
     }
 }
 

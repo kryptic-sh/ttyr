@@ -28,9 +28,36 @@ not a bug.
   flush is Alt+\[.
 - **`ESC ]` with digits, and `ESC P >`, wait for the rest of a string**, even at
   a flush, so a colour answer or XTVERSION split across reads is not misread. A
-  byte that cannot continue the introducer (not a digit before `;` in OSC, not
-  `|` after `ESC P >`) makes the `ESC` Alt+that key instead, and the typing
-  after it is kept.
+  byte that cannot continue the introducer (not a digit before `;` in OSC, or
+  more than `MAX_OSC_DIGITS` of them) makes the `ESC` Alt+that key instead, and
+  the typing after it is kept.
+- **Title reports (`ESC ] l`, `ESC ] L`), other DCS (`ESC P`) and APC (`ESC _`)
+  are not read, only kept from being typed:** each is held to BEL or ST and is
+  `Event::Unknown`. Their introducers are also Alt+\], Alt+P and Alt+\_ typed by
+  hand, so a byte that cannot be in a string, or a flush before the end, reads
+  them as that key and what follows as typing. So Alt+P with text typed after it
+  waits for a flush: at once from a `Reader` with no escape timeout, else when
+  the timeout has passed since the last of the typing. PM and SOS are not held,
+  as no terminal answers with them.
+- **A reply split across reads can still be typed where a flush falls inside
+  it**, as it does in a `Reader` with no escape timeout, the default, when a
+  read ends and nothing more is waiting: after `ESC`, `ESC ]` or `ESC P` for any
+  string (Escape, Alt+\] or Alt+P, then the rest as keys), and anywhere before
+  the end of one that is not read, unless it is already longer than
+  `MAX_STRING`. A program that asks the terminal for a string sets
+  `Reader::set_escape_timeout`, or with a `Decoder` flushes only after a wait.
+- **A string too long to read is dropped, not read as typed.** Past `MAX_STRING`
+  its first bytes are `Event::Unknown`, and the rest goes unseen up to BEL or
+  ST, for at most `MAX_DROPPED_STRING` more bytes. An `ESC` that begins another
+  sequence, or any other control byte, ends it and is read. A terminal would
+  swallow CAN and SUB with the string, but here they are keys, as in a short
+  one, so that Ctrl+C, Enter or Ctrl+X gets out of a string whose end was lost.
+  A lone `ESC` in it is held even at a flush, as it may be the ST's first byte.
+- **On Windows a key does not end a dropped string where it arrives as a key
+  record** apart from the terminal's text (from the console with VT input off,
+  or in win32-input-mode beside text records): Ctrl+C or Enter is delivered, but
+  the text stays swallowed up to its end, an `ESC` or control byte in it, or the
+  bound.
 - **A modifier key's own press does not add itself to `modifiers`** (crossterm
   adds it): the modifiers are as the terminal reported them.
 - **A kitty event kind other than 1, 2 or 3 is `Event::Unknown`**, not a press.
