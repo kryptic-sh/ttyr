@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-24
+
 ### Changed
 
 - `Decoder::next_event` now holds `ESC _`, and what follows `ESC P`, `ESC _`,
@@ -327,7 +329,8 @@ All notable changes to this project are documented here. The format follows
   that terminal.
 - A `serde` feature deriving `Serialize` and `Deserialize` on every event type.
 
-[Unreleased]: https://github.com/kryptic-sh/ttyr/compare/v0.3.1...HEAD
+[Unreleased]: https://github.com/kryptic-sh/ttyr/compare/v0.3.2...HEAD
+[0.3.2]: https://github.com/kryptic-sh/ttyr/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/kryptic-sh/ttyr/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/kryptic-sh/ttyr/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/kryptic-sh/ttyr/compare/v0.1.0...v0.2.0
