@@ -141,6 +141,19 @@ impl Decoder {
         self.start < self.buf.len() || self.text.as_ref().is_some_and(|text| text.has_pending())
     }
 
+    /// Takes the events still to come from the key records the last event
+    /// came of, text records' decoder's among them. A record's repeat count
+    /// makes up to 65535, made only as they are taken, so a reader queues
+    /// these and not each event.
+    pub(crate) fn take_record_events(&mut self) -> impl Iterator<Item = KeyEvents> {
+        let mut next = Some(self);
+        std::iter::from_fn(move || {
+            let decoder = next.take()?;
+            next = decoder.text.as_deref_mut();
+            Some(std::mem::take(&mut decoder.record_events))
+        })
+    }
+
     fn decode(&mut self, at_end: bool) -> Option<Event> {
         let event = self.next(at_end)?;
         if let Event::Report(Report::KeyboardEnhancementFlags(flags)) = &event {

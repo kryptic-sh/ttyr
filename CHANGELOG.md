@@ -28,6 +28,9 @@ All notable changes to this project are documented here. The format follows
   0.3.1 are affected, on every OS: update if your program's terminal can be
   asked for any of these, and give such a program's `Reader` an escape timeout,
   so that a reply split across reads stays whole (see `docs/decoding.md`).
+- `Reader`: a key record's repeats (`Rc`, or `wRepeatCount` on Windows) are made
+  as they are read, not queued all at once when the record arrives, which took
+  memory for up to 65535 events a record. Versions 0.3.0 and 0.3.1 are affected.
 
 ## [0.3.1] - 2026-12-23
 

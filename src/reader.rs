@@ -3,11 +3,13 @@
 
 use std::collections::VecDeque;
 use std::io;
+use std::iter::Peekable;
 #[cfg(unix)]
 use std::os::fd::OwnedFd;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
+use crate::event::console::KeyEvents;
 use crate::event::{Decoder, Event, Report};
 
 #[cfg(test)]
@@ -56,7 +58,7 @@ pub struct Reader {
 struct Queue {
     decoder: Decoder,
     /// Events decoded and not yet read, in the order they arrived.
-    events: VecDeque<Event>,
+    events: VecDeque<Queued>,
     /// When the last bytes arrived, for the escape timeout.
     last_input: Instant,
     /// Whether the bytes the decoder holds have been flushed since they
@@ -71,14 +73,54 @@ impl Queue {
         self.decoder.feed(bytes);
         self.last_input = Instant::now();
         self.flushed = false;
-        while let Some(event) = self.decoder.next_event() {
-            self.events.push_back(event);
+        self.drain(Decoder::next_event);
+    }
+
+    /// Queues what `next` takes from the decoder until it has no more.
+    fn drain(&mut self, next: fn(&mut Decoder) -> Option<Event>) {
+        while let Some(event) = next(&mut self.decoder) {
+            self.push(event);
+            for keys in self.decoder.take_record_events() {
+                push_keys(&mut self.events, keys);
+            }
         }
     }
 
     /// Takes an event that came whole.
     fn push(&mut self, event: Event) {
-        self.events.push_back(event);
+        self.events.push_back(Queued::Event(event));
+    }
+
+    /// The next event queued.
+    fn pop(&mut self) -> Option<Event> {
+        match self.events.pop_front()? {
+            Queued::Event(event) => Some(event),
+            Queued::Keys(mut keys) => {
+                let key = keys.next();
+                if keys.peek().is_some() {
+                    self.events.push_front(Queued::Keys(keys));
+                }
+                key.map(Event::Key)
+            }
+        }
+    }
+}
+
+/// What a [`Queue`] holds: never a [`Queued::Keys`] with nothing left, so
+/// that one with anything queued has an event to give.
+#[derive(Debug)]
+enum Queued {
+    Event(Event),
+    /// A key record's events, made as they are read: its repeat count can
+    /// make tens of thousands.
+    Keys(Box<Peekable<KeyEvents>>),
+}
+
+/// Queues a key record's events, unmade.
+fn push_keys(events: &mut VecDeque<Queued>, keys: KeyEvents) {
+    let mut keys = keys.peekable();
+    if keys.peek().is_some() {
+        events.push_back(Queued::Keys(Box::new(keys)));
     }
 }
 
@@ -172,7 +214,7 @@ impl Reader {
     /// The next event, waiting for one as long as it takes.
     pub fn read(&mut self) -> io::Result<Event> {
         loop {
-            if let Some(event) = self.queue.events.pop_front() {
+            if let Some(event) = self.queue.pop() {
                 return Ok(event);
             }
             self.wait(None)?;
@@ -189,7 +231,7 @@ impl Reader {
         let deadline = Instant::now().checked_add(timeout);
         let mut answers = Answers::default();
         while self.wait(deadline)? {
-            let Some(event) = self.queue.events.pop_front() else {
+            let Some(event) = self.queue.pop() else {
                 continue;
             };
             let da1 = matches!(event, Event::Report(Report::PrimaryDeviceAttributes(_)));
@@ -230,9 +272,7 @@ impl Reader {
             }
             let now = Instant::now();
             if flush_at.is_some_and(|at| now >= at) {
-                while let Some(event) = queue.decoder.flush_event() {
-                    queue.events.push_back(event);
-                }
+                queue.drain(Decoder::flush_event);
                 queue.flushed = true;
             } else if deadline.is_some_and(|d| now >= d) {
                 return Ok(!queue.events.is_empty());

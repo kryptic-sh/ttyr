@@ -30,7 +30,7 @@ use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::GetWindowThreadProcessId;
 
-use super::Queue;
+use super::{Queue, push_keys};
 use crate::event::Event;
 use crate::event::console::{ConsoleKeys, ConsoleMouse, KeyRecord, MouseRecord};
 use crate::terminal::{Console, window_size_of, window_top};
@@ -165,9 +165,7 @@ impl Source {
                         continue;
                     }
                     self.feed_text(&mut text, queue);
-                    for event in self.keys.events(&record) {
-                        queue.push(Event::Key(event));
-                    }
+                    push_keys(&mut queue.events, self.keys.events(&record));
                 }
                 FOCUS_EVENT if !vt_input => {
                     self.feed_text(&mut text, queue);

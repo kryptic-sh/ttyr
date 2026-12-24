@@ -6,7 +6,9 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use super::Reader;
-use crate::event::{Event, KeyCode, KeyEncoding, KeyEvent, KeyModifiers, ModeSetting, Report};
+use crate::event::{
+    Event, KeyCode, KeyEncoding, KeyEvent, KeyEventKind, KeyModifiers, ModeSetting, Report,
+};
 
 /// Longer than any wait a test expects to end, so a hang fails instead.
 pub const LONG: Duration = Duration::from_secs(5);
@@ -45,6 +47,7 @@ macro_rules! shared_tests {
             collect_answers_returns_a_wake_that_comes_while_it_waits,
             wakes_that_fill_the_pipe_are_one_event,
             the_kitty_protocol_decides_what_bit_8_is,
+            a_key_records_repeats_are_made_as_they_are_read,
         );
     };
     (@ $terminal:expr; $($name:ident),* $(,)?) => {
@@ -221,4 +224,35 @@ pub fn the_kitty_protocol_decides_what_bit_8_is(mut terminal: impl Terminal) {
     reader.set_kitty_keyboard(true);
     terminal.type_text("\x1B[1;9A");
     assert_eq!(reader.read().unwrap(), up(KeyModifiers::SUPER));
+}
+
+pub fn a_key_records_repeats_are_made_as_they_are_read(mut terminal: impl Terminal) {
+    // `a` down as often as one win32-input-mode record can count, as the
+    // terminal sends it, and spelled out in text records.
+    let record = "\x1B[65;30;97;1;0;65535_";
+    let spelled = record
+        .encode_utf16()
+        .map(|unit| format!("\x1B[0;0;{unit};1;0;1_"))
+        .collect::<Vec<_>>()
+        .concat();
+    let a =
+        KeyEvent::new(KeyCode::Char('a'), KeyModifiers::NONE).with_encoding(KeyEncoding::Windows);
+    let repeat = Event::Key(a.clone().with_kind(KeyEventKind::Repeat));
+    let mut reader = terminal.reader();
+    reader.set_escape_timeout(Some(LONG));
+    // Text records are read by a decoder of their own, which has not seen
+    // the key go down: a press in both forms.
+    for typed in [record, &spelled] {
+        terminal.type_text(&format!("{typed}b"));
+        assert!(reader.poll(LONG).unwrap());
+        // At most the press, the repeats not yet made, and `b`.
+        let queued = reader.queue.events.len();
+        assert!(queued <= 3, "{queued} queued");
+        assert_eq!(reader.read().unwrap(), Event::Key(a.clone()));
+        for _ in 1..u16::MAX {
+            assert_eq!(reader.read().unwrap(), repeat);
+        }
+        assert_eq!(reader.read().unwrap(), legacy(KeyCode::Char('b')));
+        assert!(!reader.poll(Duration::ZERO).unwrap());
+    }
 }

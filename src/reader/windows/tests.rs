@@ -102,6 +102,25 @@ fn key_records_read_as_keys_with_their_releases() {
 }
 
 #[test]
+fn a_key_records_repeats_are_not_queued_one_each() {
+    let _console = console();
+    let mut reader = Reader::open().unwrap();
+    let mut held = key(0x41, u16::from(b'a'), true, 0);
+    held.Event.KeyEvent.wRepeatCount = u16::MAX;
+    inject(&[held]);
+    assert!(reader.poll(LONG).unwrap());
+    let queued = reader.queue.events.len();
+    assert!(queued <= 1, "{queued} queued");
+    let a = windows_key(KeyCode::Char('a'), KeyModifiers::NONE);
+    assert_eq!(reader.read().unwrap(), Event::Key(a.clone()));
+    let repeat = Event::Key(a.with_kind(KeyEventKind::Repeat));
+    for _ in 1..u16::MAX {
+        assert_eq!(reader.read().unwrap(), repeat);
+    }
+    assert!(!reader.poll(Duration::ZERO).unwrap());
+}
+
+#[test]
 fn a_resize_record_reads_as_the_windows_size() {
     let _console = console();
     let mut reader = Reader::open().unwrap();
