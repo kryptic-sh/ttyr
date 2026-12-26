@@ -23,12 +23,15 @@ env:
 
 # A newer push replaces a smoke run still going; a nightly or manual run gets a
 # group of its own (the run id) and is never cancelled.
+# Re-running a push's run by hand counts as a manual run.
 concurrency:
   group: >-
     fuzz-${{ github.workflow }}-${{ github.event_name == 'push' &&
-    github.ref_type == 'branch' && github.ref || github.run_id }}
+    github.ref_type == 'branch' && github.run_attempt == 1 && github.ref ||
+    github.run_id }}
   cancel-in-progress: >-
-    ${{ github.event_name == 'push' && github.ref_type == 'branch' }}
+    ${{ github.event_name == 'push' && github.ref_type == 'branch' &&
+    github.run_attempt == 1 }}
 
 jobs:
   targets:
