@@ -10,7 +10,7 @@ repository = "https://github.com/kryptic-sh/ttyr"
 readme = "README.md"
 keywords = ["terminal", "tty", "kitty", "keyboard", "tui"]
 categories = ["command-line-interface"]
-exclude = ["/AGENTS.md"]
+exclude = ["/AGENTS.md", "/.cargo/", "/.git-blame-ignore-revs"]
 
 [dependencies]
 bitflags = "2.13.2"

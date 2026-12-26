@@ -274,7 +274,7 @@ No slice changes behaviour or public API, so none needs a changelog entry.
 
 ## Checks
 
-Per slice: `cargo fmt --check`, clippy with warnings denied and the tests, as
+Per slice: `cargo fmtv --check`, clippy with warnings denied and the tests, as
 `ci.yml` runs them; the Windows cross-check clippy for gated code; the `fuzz/`
 commands where `fuzz/` or the decoder changes. Before it reaches `main`, the
 full list in AGENTS.md's project section.
