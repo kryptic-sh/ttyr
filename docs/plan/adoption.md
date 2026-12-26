@@ -1,4 +1,4 @@
-# 08 — Adoption
+# Adoption
 
 Move the rest of the kryptic-sh terminal apps off crossterm and retire the fork.
 tmxr and hjkl read their input through ttyr already
@@ -10,7 +10,7 @@ tmxr and hjkl read their input through ttyr already
    deleted once nothing uses it (settled with hjkl's session, 2026-11-09).
 2. **The other apps**, each surveyed first: hodl, hrdr, inbx, sqeel and tikr
    depend on crossterm directly (their manifests, 2026-12-23).
-   - hrdr has its own plan (`docs/plan/30-ttyr-migration.md` in hrdr).
+   - hrdr has its own plan for it, in its `docs/plan/`.
    - inbx and hrdr read with crossterm's async `EventStream`, and ttyr has no
      async reader ([not provided](../design.md#not-provided-yet)). hrdr's plan
      runs a `Reader` on a thread of its own instead.

@@ -1,7 +1,7 @@
 name: Fuzz
 
-# Every cargo-fuzz target in fuzz/ (tmxr's docs/plan/20-fuzzing.md has the
-# plan): a short run on each push to main, from the seeds and the corpus the
+# Every cargo-fuzz target in fuzz/ (as tmxr does, see its docs/testing.md):
+# a short run on each push to main, from the seeds and the corpus the
 # nightly runs grew; a long run nightly and by hand, which saves the grown
 # corpus back. A crash fails the job and uploads the input that caused it;
 # its fix commits that input, minimized, under fuzz/regressions/<target>/.

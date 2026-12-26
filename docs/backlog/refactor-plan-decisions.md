@@ -2,7 +2,7 @@
 
 2026-12-23
 
-The [refactor plan](../plan/10-refactor.md) waits on three answers.
+The [refactor plan](../plan/refactor.md) waits on three answers.
 
 **Go ahead with slices 1 to 20?** All, some, or not yet (today's state).
 

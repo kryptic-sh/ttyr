@@ -28,7 +28,7 @@ apps. Of crossterm 0.29:
 - **hjkl** reads with a `Reader` and draws through `TtyrBackend`. It ships on
   Windows and relies on each key-up arriving as a `Release`, apart from the
   press.
-- **The other apps** are not moved yet: [plan 08](plan/08-adoption.md).
+- **The other apps** are not moved yet: the [adoption plan](plan/adoption.md).
 
 ## Principles
 

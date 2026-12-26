@@ -1,4 +1,4 @@
-# 10 — Refactor: file seams, long functions, names, idiom
+# Refactor: file seams, long functions, names, idiom
 
 ## Status
 
@@ -288,8 +288,8 @@ tag-only steps.
   the Windows files: land or close it before slices 6 and 8.
 - **Pull request 2** (`actions/cache`) edits `fuzz.yml`: land it before
   slice 11.
-- **Plan 08** changes other repositories; tmxr and hjkl already require `ttyr`
-  0.3.
+- **The [adoption plan](adoption.md)** changes other repositories; tmxr and hjkl
+  already require `ttyr` 0.3.
 - **The [release check](../backlog/release-verification.md)** is open until a
   release has gone out through `ci.yml`, and `v0.3.1` is the first tag to try
   it. A fix it needs there lands before slice 12.
