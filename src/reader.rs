@@ -6,11 +6,21 @@ use std::io;
 use std::iter::Peekable;
 #[cfg(unix)]
 use std::os::fd::OwnedFd;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::{Duration, Instant};
+use std::sync::atomic::{
+    AtomicBool,
+    Ordering,
+};
+use std::time::{
+    Duration,
+    Instant,
+};
 
 use crate::event::console::KeyEvents;
-use crate::event::{Decoder, Event, Report};
+use crate::event::{
+    Decoder,
+    Event,
+    Report,
+};
 
 #[cfg(test)]
 mod shared_tests;

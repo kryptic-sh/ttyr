@@ -1,7 +1,12 @@
 //! The guard's record and restore, on every platform; suspend and the panic
 //! hook on each platform's terminal.
 
-use super::{Mode, disable, enable, restore};
+use super::{
+    Mode,
+    disable,
+    enable,
+    restore,
+};
 use crate::event::KeyboardEnhancementFlags as Flags;
 use crate::terminal::MouseTracking;
 

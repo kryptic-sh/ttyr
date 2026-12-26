@@ -1,13 +1,32 @@
 //! The Windows console for the tests: allocated when the process has none,
 //! with records written into its input as a user's keys and mouse would be.
 
-use std::os::windows::io::{AsHandle, AsRawHandle};
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::os::windows::io::{
+    AsHandle,
+    AsRawHandle,
+};
+use std::sync::{
+    Mutex,
+    MutexGuard,
+    PoisonError,
+};
 
 use windows_sys::Win32::System::Console::{
-    AllocConsole, COORD, FOCUS_EVENT, FOCUS_EVENT_RECORD, FlushConsoleInputBuffer, INPUT_RECORD,
-    INPUT_RECORD_0, KEY_EVENT, KEY_EVENT_RECORD, KEY_EVENT_RECORD_0, MOUSE_EVENT,
-    MOUSE_EVENT_RECORD, WINDOW_BUFFER_SIZE_EVENT, WINDOW_BUFFER_SIZE_RECORD, WriteConsoleInputW,
+    AllocConsole,
+    COORD,
+    FOCUS_EVENT,
+    FOCUS_EVENT_RECORD,
+    FlushConsoleInputBuffer,
+    INPUT_RECORD,
+    INPUT_RECORD_0,
+    KEY_EVENT,
+    KEY_EVENT_RECORD,
+    KEY_EVENT_RECORD_0,
+    MOUSE_EVENT,
+    MOUSE_EVENT_RECORD,
+    WINDOW_BUFFER_SIZE_EVENT,
+    WINDOW_BUFFER_SIZE_RECORD,
+    WriteConsoleInputW,
 };
 
 use crate::terminal::Console;

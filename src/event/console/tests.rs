@@ -40,7 +40,11 @@ fn a_key_presses_repeats_and_releases() {
         .iter()
         .map(|r| keys.key(r).unwrap().kind)
         .collect();
-    use KeyEventKind::{Press, Release, Repeat};
+    use KeyEventKind::{
+        Press,
+        Release,
+        Repeat,
+    };
     assert_eq!(kinds, [Press, Repeat, Repeat, Release, Press]);
     let mut keys = ConsoleKeys::default();
     keys.key(&a(true)).unwrap();
@@ -72,8 +76,15 @@ fn a_key_presses_repeats_and_releases() {
 
 #[test]
 fn a_modifier_the_state_says_is_up_is_released() {
-    use KeyEventKind::{Press, Release};
-    use ModifierKeyCode::{LeftAlt, LeftControl, LeftSuper};
+    use KeyEventKind::{
+        Press,
+        Release,
+    };
+    use ModifierKeyCode::{
+        LeftAlt,
+        LeftControl,
+        LeftSuper,
+    };
     let mut keys = ConsoleKeys::default();
     let mut events = |r: KeyRecord| -> Vec<_> {
         keys.events(&r)
@@ -110,7 +121,10 @@ fn a_modifier_the_state_says_is_up_is_released() {
 
 #[test]
 fn altgrs_right_alt_is_released_as_right_alt() {
-    use ModifierKeyCode::{LeftControl, RightAlt};
+    use ModifierKeyCode::{
+        LeftControl,
+        RightAlt,
+    };
     // As Windows Terminal sends AltGr+Q on a German layout (measured): left
     // Ctrl and right Alt down, `@`, then the releases, right Alt's without
     // ENHANCED_KEY.
@@ -133,7 +147,10 @@ fn altgrs_right_alt_is_released_as_right_alt() {
         .filter_map(|r| keys.key(r))
         .map(|event| (event.key, event.kind))
         .collect();
-    use KeyEventKind::{Press, Release};
+    use KeyEventKind::{
+        Press,
+        Release,
+    };
     let at = KeyCode::Char('@');
     assert_eq!(
         events,
@@ -159,7 +176,11 @@ fn altgrs_right_alt_is_released_as_right_alt() {
 
 #[test]
 fn a_records_repeat_count_is_that_many_keys() {
-    use KeyEventKind::{Press, Release, Repeat};
+    use KeyEventKind::{
+        Press,
+        Release,
+        Repeat,
+    };
     let mut keys = ConsoleKeys::default();
     let kinds = |keys: &mut ConsoleKeys, record| -> Vec<_> {
         keys.events(&record).map(|event| event.kind).collect()
@@ -463,7 +484,14 @@ fn a_record_with_no_key_is_text() {
 #[test]
 fn modifier_and_lock_keys_alone_are_their_own_keys() {
     use ModifierKeyCode::{
-        LeftAlt, LeftControl, LeftShift, LeftSuper, RightAlt, RightControl, RightShift, RightSuper,
+        LeftAlt,
+        LeftControl,
+        LeftShift,
+        LeftSuper,
+        RightAlt,
+        RightControl,
+        RightShift,
+        RightSuper,
     };
     let scanned = |vk, scan, state| {
         ConsoleKeys::default()
@@ -515,7 +543,11 @@ fn modifier_and_lock_keys_alone_are_their_own_keys() {
         .into_iter()
         .map(|event| (event.kind, event.modifiers, event.shifted, event.text))
         .collect();
-    use KeyEventKind::{Press, Release, Repeat};
+    use KeyEventKind::{
+        Press,
+        Release,
+        Repeat,
+    };
     assert_eq!(
         kinds,
         [

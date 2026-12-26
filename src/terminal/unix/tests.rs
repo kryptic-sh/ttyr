@@ -1,12 +1,26 @@
 //! Size and raw mode on a pty.
 
-use rustix::termios::{LocalModes, Termios, Winsize, tcgetattr, tcsetwinsize};
+use rustix::termios::{
+    LocalModes,
+    Termios,
+    Winsize,
+    tcgetattr,
+    tcsetwinsize,
+};
 
 use super::{
-    disable_raw_mode, enable_raw_mode_with, is_raw_mode_enabled, window_size_of, window_size_with,
+    disable_raw_mode,
+    enable_raw_mode_with,
+    is_raw_mode_enabled,
+    window_size_of,
+    window_size_with,
 };
 use crate::terminal::WindowSize;
-use crate::test_pty::{local_modes, pty, terminal_state as serial};
+use crate::test_pty::{
+    local_modes,
+    pty,
+    terminal_state as serial,
+};
 
 /// The attributes raw mode changes, comparable.
 fn modes(termios: &Termios) -> impl PartialEq + std::fmt::Debug {
@@ -166,11 +180,22 @@ fn the_controlling_terminal_entry_points() {
 }
 
 fn controlling_terminal_parent() {
-    use std::io::{BufRead, BufReader, Read, Write};
-    use std::process::{Command, Stdio};
+    use std::io::{
+        BufRead,
+        BufReader,
+        Read,
+        Write,
+    };
+    use std::process::{
+        Command,
+        Stdio,
+    };
     use std::sync::mpsc;
     use std::thread;
-    use std::time::{Duration, Instant};
+    use std::time::{
+        Duration,
+        Instant,
+    };
 
     // `_tty`, the program's side, is held to the end, so reading the
     // terminal's side waits for the child rather than failing before it
@@ -267,11 +292,26 @@ fn controlling_terminal_parent() {
 fn controlling_terminal_child(path: &str) {
     use std::io::Write;
 
-    use rustix::fs::{Mode, OFlags};
+    use rustix::fs::{
+        Mode,
+        OFlags,
+    };
 
-    use crate::event::{Event, KeyCode, KeyEncoding, KeyEvent, KeyModifiers};
+    use crate::event::{
+        Event,
+        KeyCode,
+        KeyEncoding,
+        KeyEvent,
+        KeyModifiers,
+    };
     use crate::reader::Reader;
-    use crate::terminal::{self, enable_raw_mode, restore_on_panic, size, window_size};
+    use crate::terminal::{
+        self,
+        enable_raw_mode,
+        restore_on_panic,
+        size,
+        window_size,
+    };
 
     rustix::process::setsid().unwrap();
     let tty = rustix::fs::open(path, OFlags::RDWR | OFlags::NOCTTY, Mode::empty()).unwrap();
@@ -335,7 +375,10 @@ fn controlling_terminal_child(path: &str) {
 fn the_test_ptys_are_not_inherited() {
     // So that the child the controlling-terminal test runs holds only the
     // side it opens itself.
-    use rustix::io::{FdFlags, fcntl_getfd};
+    use rustix::io::{
+        FdFlags,
+        fcntl_getfd,
+    };
     let (term, tty) = pty();
     assert!(fcntl_getfd(&term).unwrap().contains(FdFlags::CLOEXEC));
     assert!(fcntl_getfd(&tty).unwrap().contains(FdFlags::CLOEXEC));

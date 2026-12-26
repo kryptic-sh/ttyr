@@ -3,16 +3,32 @@
 use std::os::windows::io::AsHandle;
 
 use windows_sys::Win32::System::Console::{
-    ENABLE_ECHO_INPUT, ENABLE_LINE_INPUT, ENABLE_MOUSE_INPUT, ENABLE_PROCESSED_INPUT,
-    ENABLE_QUICK_EDIT_MODE, ENABLE_VIRTUAL_TERMINAL_INPUT, ENABLE_VIRTUAL_TERMINAL_PROCESSING,
+    ENABLE_ECHO_INPUT,
+    ENABLE_LINE_INPUT,
+    ENABLE_MOUSE_INPUT,
+    ENABLE_PROCESSED_INPUT,
+    ENABLE_QUICK_EDIT_MODE,
+    ENABLE_VIRTUAL_TERMINAL_INPUT,
+    ENABLE_VIRTUAL_TERMINAL_PROCESSING,
     ENABLE_WINDOW_INPUT,
 };
 
 use super::{
-    Console, console_mode, disable_raw_mode, enable_raw_mode, is_raw_mode_enabled, size,
+    Console,
+    console_mode,
+    disable_raw_mode,
+    enable_raw_mode,
+    is_raw_mode_enabled,
+    size,
     window_size,
 };
-use crate::terminal::{Mode, MouseTracking, disable, enable, restore};
+use crate::terminal::{
+    Mode,
+    MouseTracking,
+    disable,
+    enable,
+    restore,
+};
 use crate::test_console::console;
 
 fn modes() -> (u32, u32) {

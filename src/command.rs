@@ -2,7 +2,10 @@
 //! queued into any [`io::Write`] with [`queue!`](crate::queue) and flushed
 //! with [`execute!`](crate::execute), crossterm's shape.
 
-use std::{fmt, io};
+use std::{
+    fmt,
+    io,
+};
 
 #[cfg(test)]
 mod tests;

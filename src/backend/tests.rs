@@ -1,10 +1,20 @@
 //! The backend draws what ratatui-crossterm's `CrosstermBackend` draws: the
 //! same buffers through both, byte for byte.
 
-use ratatui_core::backend::{Backend, ClearType};
+use ratatui_core::backend::{
+    Backend,
+    ClearType,
+};
 use ratatui_core::buffer::Buffer;
-use ratatui_core::layout::{Position, Rect};
-use ratatui_core::style::{Color, Modifier, Style};
+use ratatui_core::layout::{
+    Position,
+    Rect,
+};
+use ratatui_core::style::{
+    Color,
+    Modifier,
+    Style,
+};
 use ratatui_crossterm::CrosstermBackend;
 
 use super::TtyrBackend;

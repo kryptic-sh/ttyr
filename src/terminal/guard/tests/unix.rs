@@ -7,13 +7,32 @@ use std::sync::mpsc;
 use std::thread;
 use std::time::Duration;
 
-use rustix::termios::{LocalModes, OptionalActions, tcgetattr, tcsetattr};
+use rustix::termios::{
+    LocalModes,
+    OptionalActions,
+    tcgetattr,
+    tcsetattr,
+};
 
-use super::super::{Mode, enable, restore, restore_on_panic, resume_after_panic, suspend_with};
+use super::super::{
+    Mode,
+    enable,
+    restore,
+    restore_on_panic,
+    resume_after_panic,
+    suspend_with,
+};
 use super::text;
 use crate::event::KeyboardEnhancementFlags as Flags;
-use crate::terminal::unix::{enable_raw_mode_with, is_raw_mode_enabled};
-use crate::test_pty::{local_modes, pty, terminal_state};
+use crate::terminal::unix::{
+    enable_raw_mode_with,
+    is_raw_mode_enabled,
+};
+use crate::test_pty::{
+    local_modes,
+    pty,
+    terminal_state,
+};
 
 /// Reads `len` bytes from the terminal's side, failing rather than hanging
 /// when they do not come.

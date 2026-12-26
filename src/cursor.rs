@@ -4,7 +4,10 @@
 
 use std::fmt;
 
-use crate::command::{Command, fixed_commands};
+use crate::command::{
+    Command,
+    fixed_commands,
+};
 
 #[cfg(test)]
 mod tests;

@@ -6,20 +6,50 @@
 //! `get_cursor_position` never asks the terminal (whose answer crossterm
 //! waits for); it is where this backend last put the cursor.
 
-use std::io::{self, Write};
-
-use ratatui_core::backend::{Backend, ClearType, WindowSize};
-use ratatui_core::buffer::Cell;
-use ratatui_core::layout::{Position, Size};
-use ratatui_core::style::{Color as RatatuiColor, Modifier};
-
-use crate::cursor::{Hide, MoveTo, Show};
-use crate::style::{
-    Attribute, Color, Colors, Print, SetAttribute, SetBackgroundColor, SetColors,
-    SetForegroundColor, SetUnderlineColor,
+use std::io::{
+    self,
+    Write,
 };
-use crate::terminal::{self, Clear};
-use crate::{execute, queue};
+
+use ratatui_core::backend::{
+    Backend,
+    ClearType,
+    WindowSize,
+};
+use ratatui_core::buffer::Cell;
+use ratatui_core::layout::{
+    Position,
+    Size,
+};
+use ratatui_core::style::{
+    Color as RatatuiColor,
+    Modifier,
+};
+
+use crate::cursor::{
+    Hide,
+    MoveTo,
+    Show,
+};
+use crate::style::{
+    Attribute,
+    Color,
+    Colors,
+    Print,
+    SetAttribute,
+    SetBackgroundColor,
+    SetColors,
+    SetForegroundColor,
+    SetUnderlineColor,
+};
+use crate::terminal::{
+    self,
+    Clear,
+};
+use crate::{
+    execute,
+    queue,
+};
 
 #[cfg(test)]
 mod tests;

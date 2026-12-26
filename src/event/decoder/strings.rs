@@ -1,8 +1,18 @@
 //! The string sequences terminals answer with: OSC colour answers and
 //! XTVERSION's DCS, which are read, and those only kept from being typed.
 
-use super::{ESC, Input, Parsed, parse_alt};
-use crate::event::{ColorSlot, Event, Report, TerminalColor};
+use super::{
+    ESC,
+    Input,
+    Parsed,
+    parse_alt,
+};
+use crate::event::{
+    ColorSlot,
+    Event,
+    Report,
+    TerminalColor,
+};
 
 /// The longest string sequence read. One that is longer is given up, and
 /// the rest of it dropped (see [`rest_of_string`]).

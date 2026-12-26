@@ -3,7 +3,10 @@
 
 use std::fmt;
 
-use crate::command::{Command, fixed_commands};
+use crate::command::{
+    Command,
+    fixed_commands,
+};
 use crate::event::KeyboardEnhancementFlags;
 
 #[cfg(test)]

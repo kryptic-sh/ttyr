@@ -3,18 +3,47 @@
 
 use std::fs::File;
 use std::io;
-use std::os::windows::io::{AsHandle, AsRawHandle, BorrowedHandle, FromRawHandle, OwnedHandle};
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::os::windows::io::{
+    AsHandle,
+    AsRawHandle,
+    BorrowedHandle,
+    FromRawHandle,
+    OwnedHandle,
+};
+use std::sync::{
+    Mutex,
+    MutexGuard,
+    PoisonError,
+};
 
-use windows_sys::Win32::Foundation::{GENERIC_READ, GENERIC_WRITE, HANDLE, INVALID_HANDLE_VALUE};
+use windows_sys::Win32::Foundation::{
+    GENERIC_READ,
+    GENERIC_WRITE,
+    HANDLE,
+    INVALID_HANDLE_VALUE,
+};
 use windows_sys::Win32::Storage::FileSystem::{
-    CreateFileW, FILE_SHARE_READ, FILE_SHARE_WRITE, OPEN_EXISTING,
+    CreateFileW,
+    FILE_SHARE_READ,
+    FILE_SHARE_WRITE,
+    OPEN_EXISTING,
 };
 use windows_sys::Win32::System::Console::{
-    CONSOLE_FONT_INFOEX, CONSOLE_MODE, CONSOLE_SCREEN_BUFFER_INFO, ENABLE_ECHO_INPUT,
-    ENABLE_EXTENDED_FLAGS, ENABLE_LINE_INPUT, ENABLE_MOUSE_INPUT, ENABLE_PROCESSED_INPUT,
-    ENABLE_QUICK_EDIT_MODE, ENABLE_VIRTUAL_TERMINAL_INPUT, ENABLE_VIRTUAL_TERMINAL_PROCESSING,
-    ENABLE_WINDOW_INPUT, GetConsoleMode, GetConsoleScreenBufferInfo, GetCurrentConsoleFontEx,
+    CONSOLE_FONT_INFOEX,
+    CONSOLE_MODE,
+    CONSOLE_SCREEN_BUFFER_INFO,
+    ENABLE_ECHO_INPUT,
+    ENABLE_EXTENDED_FLAGS,
+    ENABLE_LINE_INPUT,
+    ENABLE_MOUSE_INPUT,
+    ENABLE_PROCESSED_INPUT,
+    ENABLE_QUICK_EDIT_MODE,
+    ENABLE_VIRTUAL_TERMINAL_INPUT,
+    ENABLE_VIRTUAL_TERMINAL_PROCESSING,
+    ENABLE_WINDOW_INPUT,
+    GetConsoleMode,
+    GetConsoleScreenBufferInfo,
+    GetCurrentConsoleFontEx,
     SetConsoleMode,
 };
 

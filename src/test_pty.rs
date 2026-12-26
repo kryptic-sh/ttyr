@@ -3,12 +3,35 @@
 
 use std::fs::File;
 use std::os::fd::OwnedFd;
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::{
+    Mutex,
+    MutexGuard,
+    PoisonError,
+};
 
-use rustix::fs::{Mode, OFlags};
-use rustix::io::{FdFlags, fcntl_getfd, fcntl_setfd};
-use rustix::pty::{OpenptFlags, grantpt, openpt, ptsname, unlockpt};
-use rustix::termios::{LocalModes, OptionalActions, Termios, tcgetattr, tcsetattr};
+use rustix::fs::{
+    Mode,
+    OFlags,
+};
+use rustix::io::{
+    FdFlags,
+    fcntl_getfd,
+    fcntl_setfd,
+};
+use rustix::pty::{
+    OpenptFlags,
+    grantpt,
+    openpt,
+    ptsname,
+    unlockpt,
+};
+use rustix::termios::{
+    LocalModes,
+    OptionalActions,
+    Termios,
+    tcgetattr,
+    tcsetattr,
+};
 
 /// A pty with the attributes a new terminal has: the terminal's side, and
 /// the program's.

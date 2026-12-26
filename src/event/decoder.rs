@@ -5,9 +5,24 @@ mod strings;
 #[cfg(test)]
 mod tests;
 
-use super::console::{ConsoleKeys, KeyEvents, KeyRecord};
-use super::key::{single_lower, typed_char};
-use super::{Event, KeyCode, KeyEncoding, KeyEvent, KeyEventState, KeyModifiers, Report};
+use super::console::{
+    ConsoleKeys,
+    KeyEvents,
+    KeyRecord,
+};
+use super::key::{
+    single_lower,
+    typed_char,
+};
+use super::{
+    Event,
+    KeyCode,
+    KeyEncoding,
+    KeyEvent,
+    KeyEventState,
+    KeyModifiers,
+    Report,
+};
 
 const ESC: u8 = 0x1B;
 

@@ -9,9 +9,24 @@
 //! modifier and lock keys pressed alone, and the back and forward mouse
 //! buttons.
 
-use super::key::{single_lower, single_upper, typed_char, typed_with_shift};
-use super::{KeyCode, KeyEncoding, KeyEvent, KeyEventKind, KeyEventState, KeyModifiers};
-use crate::event::{MediaKeyCode, ModifierKeyCode};
+use super::key::{
+    single_lower,
+    single_upper,
+    typed_char,
+    typed_with_shift,
+};
+use super::{
+    KeyCode,
+    KeyEncoding,
+    KeyEvent,
+    KeyEventKind,
+    KeyEventState,
+    KeyModifiers,
+};
+use crate::event::{
+    MediaKeyCode,
+    ModifierKeyCode,
+};
 
 // Read only by the Windows reader, and tested everywhere.
 #[cfg(any(windows, test))]
@@ -20,7 +35,10 @@ mod mouse;
 mod tests;
 
 #[cfg(windows)]
-pub use mouse::{ConsoleMouse, MouseRecord};
+pub use mouse::{
+    ConsoleMouse,
+    MouseRecord,
+};
 
 /// A console key record's fields, as `KEY_EVENT_RECORD` has them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -485,7 +503,14 @@ impl Iterator for KeyEvents {
 /// [`ConsoleKeys::sided`]).
 fn modifier_key(record: &KeyRecord) -> Option<KeyCode> {
     use ModifierKeyCode::{
-        LeftAlt, LeftControl, LeftShift, LeftSuper, RightAlt, RightControl, RightShift, RightSuper,
+        LeftAlt,
+        LeftControl,
+        LeftShift,
+        LeftSuper,
+        RightAlt,
+        RightControl,
+        RightShift,
+        RightSuper,
     };
     let key = match record.vk {
         VK_LSHIFT => LeftShift,

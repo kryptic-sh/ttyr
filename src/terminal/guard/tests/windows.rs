@@ -3,15 +3,34 @@
 use std::os::windows::io::AsHandle;
 
 use windows_sys::Win32::System::Console::{
-    ENABLE_ECHO_INPUT, ENABLE_LINE_INPUT, ENABLE_MOUSE_INPUT, ENABLE_PROCESSED_INPUT,
-    ENABLE_QUICK_EDIT_MODE, ENABLE_VIRTUAL_TERMINAL_INPUT, ENABLE_WRAP_AT_EOL_OUTPUT,
+    ENABLE_ECHO_INPUT,
+    ENABLE_LINE_INPUT,
+    ENABLE_MOUSE_INPUT,
+    ENABLE_PROCESSED_INPUT,
+    ENABLE_QUICK_EDIT_MODE,
+    ENABLE_VIRTUAL_TERMINAL_INPUT,
+    ENABLE_WRAP_AT_EOL_OUTPUT,
 };
 
-use super::super::{Mode, enable, restore, restore_on_panic, resume_after_panic, suspend_with};
-use super::{NORMAL, text};
+use super::super::{
+    Mode,
+    enable,
+    restore,
+    restore_on_panic,
+    resume_after_panic,
+    suspend_with,
+};
+use super::{
+    NORMAL,
+    text,
+};
 use crate::event::KeyboardEnhancementFlags as Flags;
 use crate::terminal::windows::{
-    Console, console_mode, enable_raw_mode, is_raw_mode_enabled, set_console_mode,
+    Console,
+    console_mode,
+    enable_raw_mode,
+    is_raw_mode_enabled,
+    set_console_mode,
 };
 use crate::test_console::console;
 
@@ -177,8 +196,13 @@ fn with_nothing_on_at_the_panic_there_is_nothing_to_resume() {
 /// not to the log.
 fn without_a_console<T>(f: impl FnOnce() -> T) -> T {
     use windows_sys::Win32::System::Console::{
-        AllocConsole, FreeConsole, GetStdHandle, STD_ERROR_HANDLE, STD_INPUT_HANDLE,
-        STD_OUTPUT_HANDLE, SetStdHandle,
+        AllocConsole,
+        FreeConsole,
+        GetStdHandle,
+        STD_ERROR_HANDLE,
+        STD_INPUT_HANDLE,
+        STD_OUTPUT_HANDLE,
+        SetStdHandle,
     };
     let streams = [STD_INPUT_HANDLE, STD_OUTPUT_HANDLE, STD_ERROR_HANDLE];
     // SAFETY: each is a standard device; the handles are only read.

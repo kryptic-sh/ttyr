@@ -8,12 +8,28 @@ mod report;
 
 pub use decoder::Decoder;
 pub use key::{
-    KeyChord, KeyCode, KeyEncoding, KeyEvent, KeyEventKind, KeyEventState, KeyModifiers,
-    MediaKeyCode, ModifierKeyCode,
+    KeyChord,
+    KeyCode,
+    KeyEncoding,
+    KeyEvent,
+    KeyEventKind,
+    KeyEventState,
+    KeyModifiers,
+    MediaKeyCode,
+    ModifierKeyCode,
 };
-pub use mouse::{MouseButton, MouseEvent, MouseEventKind};
+pub use mouse::{
+    MouseButton,
+    MouseEvent,
+    MouseEventKind,
+};
 pub use report::{
-    ColorScheme, ColorSlot, KeyboardEnhancementFlags, ModeSetting, Report, TerminalColor,
+    ColorScheme,
+    ColorSlot,
+    KeyboardEnhancementFlags,
+    ModeSetting,
+    Report,
+    TerminalColor,
 };
 
 /// An event from the terminal.

@@ -19,7 +19,12 @@ fn kinds(mouse: &mut ConsoleMouse, record: MouseRecord) -> Vec<MouseEventKind> {
 
 #[test]
 fn mouse_buttons_go_down_drag_and_come_up() {
-    use MouseEventKind::{Down, Drag, Moved, Up};
+    use MouseEventKind::{
+        Down,
+        Drag,
+        Moved,
+        Up,
+    };
     let mut m = ConsoleMouse::default();
     assert_eq!(
         kinds(&mut m, mouse(1, 1, 0x1, 0)),
@@ -52,7 +57,12 @@ fn mouse_buttons_go_down_drag_and_come_up() {
 
 #[test]
 fn mouse_wheels_and_position() {
-    use MouseEventKind::{ScrollDown, ScrollLeft, ScrollRight, ScrollUp};
+    use MouseEventKind::{
+        ScrollDown,
+        ScrollLeft,
+        ScrollRight,
+        ScrollUp,
+    };
     let mut m = ConsoleMouse::default();
     // 120 away from the user, then 120 towards (the high word, signed).
     let away = 120 << 16;

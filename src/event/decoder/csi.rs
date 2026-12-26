@@ -1,13 +1,32 @@
 //! CSI sequences: keys in every encoding, the mouse, focus, paste and the
 //! terminal's reports.
 
-use super::{Input, Parsed, legacy_key, parse_alt, typed_char};
+use super::{
+    Input,
+    Parsed,
+    legacy_key,
+    parse_alt,
+    typed_char,
+};
 use crate::event::console::KeyRecord;
 use crate::event::key::typed_with_shift;
 use crate::event::{
-    ColorScheme, Event, KeyCode, KeyEncoding, KeyEvent, KeyEventKind, KeyEventState, KeyModifiers,
-    KeyboardEnhancementFlags, MediaKeyCode, ModeSetting, ModifierKeyCode, MouseButton, MouseEvent,
-    MouseEventKind, Report,
+    ColorScheme,
+    Event,
+    KeyCode,
+    KeyEncoding,
+    KeyEvent,
+    KeyEventKind,
+    KeyEventState,
+    KeyModifiers,
+    KeyboardEnhancementFlags,
+    MediaKeyCode,
+    ModeSetting,
+    ModifierKeyCode,
+    MouseButton,
+    MouseEvent,
+    MouseEventKind,
+    Report,
 };
 
 /// The longest CSI sequence read before it is given up as noise. kitty's

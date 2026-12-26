@@ -2,11 +2,27 @@
 
 use std::fs::File;
 use std::io;
-use std::os::fd::{AsFd, OwnedFd};
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::os::fd::{
+    AsFd,
+    OwnedFd,
+};
+use std::sync::{
+    Mutex,
+    MutexGuard,
+    PoisonError,
+};
 
-use rustix::fs::{Mode, OFlags};
-use rustix::termios::{OptionalActions, Termios, tcgetattr, tcgetwinsize, tcsetattr};
+use rustix::fs::{
+    Mode,
+    OFlags,
+};
+use rustix::termios::{
+    OptionalActions,
+    Termios,
+    tcgetattr,
+    tcgetwinsize,
+    tcsetattr,
+};
 
 use super::WindowSize;
 

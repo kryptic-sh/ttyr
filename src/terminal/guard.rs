@@ -9,19 +9,46 @@
 //! On Windows `enable` and `disable` also set the console's input modes the
 //! mode needs (mouse input, VT input).
 
-use std::io::{self, Write};
+use std::io::{
+    self,
+    Write,
+};
 use std::mem;
-use std::sync::{Mutex, MutexGuard, Once, PoisonError};
+use std::sync::{
+    Mutex,
+    MutexGuard,
+    Once,
+    PoisonError,
+};
 
 use super::modes::{
-    DisableBracketedPaste, DisableColorSchemeReports, DisableFocusChange, DisableModifyOtherKeys,
-    DisableMouseCapture, EnableBracketedPaste, EnableColorSchemeReports, EnableFocusChange,
-    EnableModifyOtherKeys, EnterAlternateScreen, LeaveAlternateScreen, MouseTracking,
-    PopKeyboardEnhancementFlags, PushKeyboardEnhancementFlags, SetMouseTracking,
+    DisableBracketedPaste,
+    DisableColorSchemeReports,
+    DisableFocusChange,
+    DisableModifyOtherKeys,
+    DisableMouseCapture,
+    EnableBracketedPaste,
+    EnableColorSchemeReports,
+    EnableFocusChange,
+    EnableModifyOtherKeys,
+    EnterAlternateScreen,
+    LeaveAlternateScreen,
+    MouseTracking,
+    PopKeyboardEnhancementFlags,
+    PushKeyboardEnhancementFlags,
+    SetMouseTracking,
 };
-use super::modes::{DisableWin32InputMode, EnableWin32InputMode};
+use super::modes::{
+    DisableWin32InputMode,
+    EnableWin32InputMode,
+};
 use super::sys::{
-    RawTty, enable_raw_mode_with, is_raw_mode_enabled, panic_output, take_raw, take_raw_after_panic,
+    RawTty,
+    enable_raw_mode_with,
+    is_raw_mode_enabled,
+    panic_output,
+    take_raw,
+    take_raw_after_panic,
 };
 use crate::command::Command;
 use crate::cursor::Show;

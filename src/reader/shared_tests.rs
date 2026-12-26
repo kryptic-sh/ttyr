@@ -3,11 +3,21 @@
 //! platform's tests stamp them out with [`shared_tests!`].
 
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::{
+    Duration,
+    Instant,
+};
 
 use super::Reader;
 use crate::event::{
-    Event, KeyCode, KeyEncoding, KeyEvent, KeyEventKind, KeyModifiers, ModeSetting, Report,
+    Event,
+    KeyCode,
+    KeyEncoding,
+    KeyEvent,
+    KeyEventKind,
+    KeyModifiers,
+    ModeSetting,
+    Report,
 };
 
 /// Longer than any wait a test expects to end, so a hang fails instead.

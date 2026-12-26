@@ -5,13 +5,40 @@ use std::sync::MutexGuard;
 use std::time::Duration;
 
 use crate::event::{
-    Event, KeyCode, KeyEncoding, KeyEvent, KeyEventKind, KeyModifiers, KeyboardEnhancementFlags,
-    ModifierKeyCode, MouseButton, MouseEventKind, Report,
+    Event,
+    KeyCode,
+    KeyEncoding,
+    KeyEvent,
+    KeyEventKind,
+    KeyModifiers,
+    KeyboardEnhancementFlags,
+    ModifierKeyCode,
+    MouseButton,
+    MouseEventKind,
+    Report,
 };
 use crate::reader::Reader;
-use crate::reader::shared_tests::{LONG, Terminal, legacy, shared_tests};
-use crate::terminal::{Console, Mode, disable, enable, window_top};
-use crate::test_console::{console, focus, inject, key, mouse, resize};
+use crate::reader::shared_tests::{
+    LONG,
+    Terminal,
+    legacy,
+    shared_tests,
+};
+use crate::terminal::{
+    Console,
+    Mode,
+    disable,
+    enable,
+    window_top,
+};
+use crate::test_console::{
+    console,
+    focus,
+    inject,
+    key,
+    mouse,
+    resize,
+};
 
 fn windows_key(code: KeyCode, modifiers: KeyModifiers) -> KeyEvent {
     KeyEvent::new(code, modifiers).with_encoding(KeyEncoding::Windows)
@@ -352,10 +379,20 @@ fn waking_on(reader: &mut Reader, handle: std::os::windows::io::OwnedHandle) {
 
 #[test]
 fn a_wait_that_fails_is_an_error() {
-    use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
-    use windows_sys::Win32::Foundation::{DuplicateHandle, ERROR_ACCESS_DENIED, HANDLE};
+    use std::os::windows::io::{
+        AsRawHandle,
+        FromRawHandle,
+        OwnedHandle,
+    };
+    use windows_sys::Win32::Foundation::{
+        DuplicateHandle,
+        ERROR_ACCESS_DENIED,
+        HANDLE,
+    };
     use windows_sys::Win32::System::Threading::{
-        CreateEventW, EVENT_MODIFY_STATE, GetCurrentProcess,
+        CreateEventW,
+        EVENT_MODIFY_STATE,
+        GetCurrentProcess,
     };
     let _console = console();
     let mut reader = Reader::open().unwrap();
@@ -395,7 +432,10 @@ fn a_wait_that_fails_is_an_error() {
 
 #[test]
 fn an_unexpected_wait_result_is_an_error() {
-    use std::os::windows::io::{FromRawHandle, OwnedHandle};
+    use std::os::windows::io::{
+        FromRawHandle,
+        OwnedHandle,
+    };
     use windows_sys::Win32::System::Threading::CreateMutexW;
     let _console = console();
     let mut reader = Reader::open().unwrap();

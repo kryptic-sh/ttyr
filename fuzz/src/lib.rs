@@ -9,9 +9,23 @@
 //! only that nothing panics.
 
 use ttyr::event::{
-    ColorScheme, ColorSlot, Decoder, Event, KeyChord, KeyCode, KeyEncoding, KeyEvent, KeyEventKind,
-    KeyEventState, KeyModifiers, KeyboardEnhancementFlags, MediaKeyCode, ModeSetting,
-    ModifierKeyCode, Report, TerminalColor,
+    ColorScheme,
+    ColorSlot,
+    Decoder,
+    Event,
+    KeyChord,
+    KeyCode,
+    KeyEncoding,
+    KeyEvent,
+    KeyEventKind,
+    KeyEventState,
+    KeyModifiers,
+    KeyboardEnhancementFlags,
+    MediaKeyCode,
+    ModeSetting,
+    ModifierKeyCode,
+    Report,
+    TerminalColor,
 };
 
 /// A target's body.

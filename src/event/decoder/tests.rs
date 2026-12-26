@@ -1,8 +1,24 @@
 use super::Decoder;
 use crate::event::{
-    ColorScheme, ColorSlot, Event, KeyChord, KeyCode, KeyEncoding, KeyEvent, KeyEventKind,
-    KeyEventState, KeyModifiers, KeyboardEnhancementFlags, MediaKeyCode, ModeSetting,
-    ModifierKeyCode, MouseButton, MouseEvent, MouseEventKind, Report, TerminalColor,
+    ColorScheme,
+    ColorSlot,
+    Event,
+    KeyChord,
+    KeyCode,
+    KeyEncoding,
+    KeyEvent,
+    KeyEventKind,
+    KeyEventState,
+    KeyModifiers,
+    KeyboardEnhancementFlags,
+    MediaKeyCode,
+    ModeSetting,
+    ModifierKeyCode,
+    MouseButton,
+    MouseEvent,
+    MouseEventKind,
+    Report,
+    TerminalColor,
 };
 
 const NONE: KeyModifiers = KeyModifiers::NONE;
@@ -1096,8 +1112,23 @@ fn mouse(kind: MouseEventKind, column: u16, row: u16, modifiers: KeyModifiers) -
 
 #[test]
 fn mouse_sgr() {
-    use MouseButton::{Back, Forward, Left, Middle, Right};
-    use MouseEventKind::{Down, Drag, Moved, ScrollDown, ScrollLeft, ScrollRight, ScrollUp, Up};
+    use MouseButton::{
+        Back,
+        Forward,
+        Left,
+        Middle,
+        Right,
+    };
+    use MouseEventKind::{
+        Down,
+        Drag,
+        Moved,
+        ScrollDown,
+        ScrollLeft,
+        ScrollRight,
+        ScrollUp,
+        Up,
+    };
     for (bytes, expected) in [
         (&b"\x1B[<0;20;10M"[..], mouse(Down(Left), 19, 9, NONE)),
         (b"\x1B[<0;20;10m", mouse(Up(Left), 19, 9, NONE)),
@@ -1124,7 +1155,10 @@ fn mouse_sgr() {
 #[test]
 fn mouse_x10_and_rxvt() {
     use MouseButton::Left;
-    use MouseEventKind::{Down, Up};
+    use MouseEventKind::{
+        Down,
+        Up,
+    };
     assert_eq!(one(b"\x1B[M\x20\x21\x21"), mouse(Down(Left), 0, 0, NONE));
     assert_eq!(one(b"\x1B[M\x23\x30\x40"), mouse(Up(Left), 15, 31, NONE));
     assert_eq!(one(b"\x1B[32;30;40M"), mouse(Down(Left), 29, 39, NONE));
@@ -1409,7 +1443,10 @@ fn an_esc_in_a_dropped_string_waits_past_a_flush() {
 
 #[test]
 fn a_string_with_no_end_is_dropped_up_to_its_bound() {
-    use super::strings::{MAX_DROPPED_STRING, MAX_STRING};
+    use super::strings::{
+        MAX_DROPPED_STRING,
+        MAX_STRING,
+    };
     let start = STRING_STARTS[0];
     let longest = string_of(start, MAX_STRING + 1 + MAX_DROPPED_STRING);
     let given_up = Event::Unknown(longest[..MAX_STRING + 1].to_vec());
@@ -1773,7 +1810,10 @@ fn win32_input_mode_records() {
 
 #[test]
 fn win32_input_modes_repeat_count_is_that_many_keys() {
-    use KeyEventKind::{Release, Repeat};
+    use KeyEventKind::{
+        Release,
+        Repeat,
+    };
     let a =
         KeyEvent::new(KeyCode::Char('a'), KeyModifiers::NONE).with_encoding(KeyEncoding::Windows);
     // `a` down three times in one record, then up (a release's count is

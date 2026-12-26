@@ -13,27 +13,60 @@
 //! documentation says to ignore.
 
 use std::io;
-use std::os::windows::io::{AsHandle, AsRawHandle, FromRawHandle, OwnedHandle};
+use std::os::windows::io::{
+    AsHandle,
+    AsRawHandle,
+    FromRawHandle,
+    OwnedHandle,
+};
 use std::sync::Arc;
 use std::time::Duration;
 
-use windows_sys::Win32::Foundation::{WAIT_FAILED, WAIT_OBJECT_0, WAIT_TIMEOUT};
+use windows_sys::Win32::Foundation::{
+    WAIT_FAILED,
+    WAIT_OBJECT_0,
+    WAIT_TIMEOUT,
+};
 use windows_sys::Win32::System::Console::{
-    ENABLE_VIRTUAL_TERMINAL_INPUT, FOCUS_EVENT, GetConsoleWindow, GetNumberOfConsoleInputEvents,
-    INPUT_RECORD, KEY_EVENT, MOUSE_EVENT, ReadConsoleInputW, WINDOW_BUFFER_SIZE_EVENT,
+    ENABLE_VIRTUAL_TERMINAL_INPUT,
+    FOCUS_EVENT,
+    GetConsoleWindow,
+    GetNumberOfConsoleInputEvents,
+    INPUT_RECORD,
+    KEY_EVENT,
+    MOUSE_EVENT,
+    ReadConsoleInputW,
+    WINDOW_BUFFER_SIZE_EVENT,
 };
 use windows_sys::Win32::System::Threading::{
-    CreateEventW, INFINITE, SetEvent, WaitForMultipleObjects,
+    CreateEventW,
+    INFINITE,
+    SetEvent,
+    WaitForMultipleObjects,
 };
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
-    GetKeyboardLayout, MAPVK_VK_TO_CHAR, MapVirtualKeyExW,
+    GetKeyboardLayout,
+    MAPVK_VK_TO_CHAR,
+    MapVirtualKeyExW,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::GetWindowThreadProcessId;
 
-use super::{Queue, push_keys};
+use super::{
+    Queue,
+    push_keys,
+};
 use crate::event::Event;
-use crate::event::console::{ConsoleKeys, ConsoleMouse, KeyRecord, MouseRecord};
-use crate::terminal::{Console, window_size_of, window_top};
+use crate::event::console::{
+    ConsoleKeys,
+    ConsoleMouse,
+    KeyRecord,
+    MouseRecord,
+};
+use crate::terminal::{
+    Console,
+    window_size_of,
+    window_top,
+};
 
 #[cfg(test)]
 mod tests;

@@ -1,7 +1,14 @@
 //! Each query's bytes, and that the answer to it decodes as its report.
 
 use super::*;
-use crate::event::{Decoder, Event, KeyboardEnhancementFlags, ModeSetting, Report, TerminalColor};
+use crate::event::{
+    Decoder,
+    Event,
+    KeyboardEnhancementFlags,
+    ModeSetting,
+    Report,
+    TerminalColor,
+};
 use crate::test_bytes::bytes;
 
 fn report(answer: &[u8]) -> Report {

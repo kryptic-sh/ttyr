@@ -1,7 +1,11 @@
 //! The console's mouse records as mouse events.
 
 use super::modifiers;
-use crate::event::{MouseButton, MouseEvent, MouseEventKind};
+use crate::event::{
+    MouseButton,
+    MouseEvent,
+    MouseEventKind,
+};
 
 #[cfg(test)]
 mod tests;

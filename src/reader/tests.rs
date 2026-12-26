@@ -3,16 +3,34 @@
 use std::fs::File;
 use std::io::Write;
 use std::os::fd::OwnedFd;
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::{
+    Mutex,
+    MutexGuard,
+    PoisonError,
+};
 use std::thread;
 use std::time::Duration;
 
-use rustix::termios::{Winsize, tcsetwinsize};
+use rustix::termios::{
+    Winsize,
+    tcsetwinsize,
+};
 
 use super::Reader;
-use super::shared_tests::{LONG, Terminal, legacy as key, shared_tests};
+use super::shared_tests::{
+    LONG,
+    Terminal,
+    legacy as key,
+    shared_tests,
+};
 use crate::event::{
-    Event, KeyCode, KeyEncoding, KeyEvent, KeyModifiers, KeyboardEnhancementFlags, Report,
+    Event,
+    KeyCode,
+    KeyEncoding,
+    KeyEvent,
+    KeyModifiers,
+    KeyboardEnhancementFlags,
+    Report,
 };
 use crate::test_pty::raw_pty as pty;
 

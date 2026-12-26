@@ -3,7 +3,11 @@
 use std::collections::VecDeque;
 use std::time::Instant;
 
-use rustix::fs::{OFlags, fcntl_getfl, fcntl_setfl};
+use rustix::fs::{
+    OFlags,
+    fcntl_getfl,
+    fcntl_setfl,
+};
 
 use super::Source;
 use crate::event::Decoder;

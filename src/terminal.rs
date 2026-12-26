@@ -3,7 +3,11 @@
 //! raw mode; and the guard that turns every mode off again (`enable`,
 //! `restore`). On Unix that is the tty's; on Windows, the console's.
 
-use std::sync::{Mutex, MutexGuard, TryLockError};
+use std::sync::{
+    Mutex,
+    MutexGuard,
+    TryLockError,
+};
 
 mod guard;
 mod modes;
@@ -21,18 +25,39 @@ use windows as sys;
 #[cfg(unix)]
 pub use guard::suspend;
 pub use guard::{
-    Mode, disable, enable, restore, restore_on_panic, resume_after_panic, suspend_with,
+    Mode,
+    disable,
+    enable,
+    restore,
+    restore_on_panic,
+    resume_after_panic,
+    suspend_with,
 };
 pub use modes::*;
 pub use queries::*;
 pub use screen::*;
-pub use sys::{disable_raw_mode, enable_raw_mode, is_raw_mode_enabled, size, window_size};
+pub use sys::{
+    disable_raw_mode,
+    enable_raw_mode,
+    is_raw_mode_enabled,
+    size,
+    window_size,
+};
 #[cfg(unix)]
 pub(crate) use unix::open_tty;
 #[cfg(unix)]
-pub use unix::{enable_raw_mode_on, size_of, window_size_of};
+pub use unix::{
+    enable_raw_mode_on,
+    size_of,
+    window_size_of,
+};
 #[cfg(windows)]
-pub(crate) use windows::{Console, console_mode, window_size_of, window_top};
+pub(crate) use windows::{
+    Console,
+    console_mode,
+    window_size_of,
+    window_top,
+};
 
 /// The terminal's size in cells and, where it reports them, in pixels.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

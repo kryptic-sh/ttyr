@@ -1,9 +1,16 @@
 //! The command traits and macros.
 
 use std::fmt;
-use std::io::{self, Write};
+use std::io::{
+    self,
+    Write,
+};
 
-use super::{Command, ExecutableCommand, QueueableCommand};
+use super::{
+    Command,
+    ExecutableCommand,
+    QueueableCommand,
+};
 use crate::test_bytes::Broken;
 
 /// A command writing its text in two pieces.

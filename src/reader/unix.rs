@@ -1,13 +1,28 @@
 //! The Unix side of the reader: the tty, `SIGWINCH` and the waker's pipe,
 //! waited on together with `select`.
 
-use std::io::{self, Read, Write};
-use std::os::fd::{AsFd, AsRawFd, BorrowedFd, OwnedFd};
+use std::io::{
+    self,
+    Read,
+    Write,
+};
+use std::os::fd::{
+    AsFd,
+    AsRawFd,
+    BorrowedFd,
+    OwnedFd,
+};
 use std::os::unix::net::UnixStream;
 use std::sync::Arc;
 use std::time::Duration;
 
-use rustix::event::{FdSetElement, FdSetIter, Timespec, fd_set_insert, fd_set_num_elements};
+use rustix::event::{
+    FdSetElement,
+    FdSetIter,
+    Timespec,
+    fd_set_insert,
+    fd_set_num_elements,
+};
 use rustix::io::Errno;
 use signal_hook::SigId;
 use signal_hook::consts::SIGWINCH;
